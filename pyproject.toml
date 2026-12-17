@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mvc-mlx"
+version = "0.6.0"
+description = "Apple Silicon MLX 48 kHz real-time & offline voice conversion with causal distilled frontends, VITS Flow + 512ch NSF-HiFiGAN (ContPhase), oQ4e quantization, and native SwiftUI macOS Studio app."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "tkgstrator" },
+]
+keywords = [
+  "voice-conversion",
+  "mlx",
+  "apple-silicon",
+  "real-time-audio",
+  "vits",
+  "nsf-hifigan",
+  "quantization",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS :: MacOS X",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "numpy>=1.26",
+  "torch>=2.2",
+]
+
+[project.optional-dependencies]
+mlx = [
+  "mlx>=0.24; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "soundfile>=0.12",
+]
+train = [
+  "torchaudio>=2.2",
+  "soundfile>=0.12",
+  "scipy>=1.11",
+]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "soundfile>=0.12",
+]
+
+[project.scripts]
+mvc-mlx-server = "neon_vc.mvc_server:main"
+
+[project.urls]
+Homepage = "https://github.com/tkgstrator/mvc-mlx"
+Repository = "https://github.com/tkgstrator/mvc-mlx"
+Issues = "https://github.com/tkgstrator/mvc-mlx/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["neon_vc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E402", "E501", "E701", "E702", "E741"]

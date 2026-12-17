@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-18T00:00:00Z",
+  "models": [
+    {
+      "id": "mvc_v6_base_48k",
+      "name": "MVC v6 Base (48 kHz)",
+      "filename": "mvc_v6_base_48k.safetensors",
+      "subtitle": "48 kHz VITS Flow + 512ch NSF-HiFiGAN ContPhase (.safetensors)",
+      "size_hint": "~77 MB",
+      "license": "MIT",
+      "category": "base",
+      "required": true,
+      "hf_repo": "tkgstrator/mvc-mlx",
+      "hf_path": "mvc_v6_base_48k.safetensors",
+      "url": "https://huggingface.co/tkgstrator/mvc-mlx/resolve/main/mvc_v6_base_48k.safetensors?download=true",
+      "sha256": null
+    },
+    {
+      "id": "content_student_v3",
+      "name": "ContentStudent-v3",
+      "filename": "content_student_v3.safetensors",
+      "subtitle": "10.4M causal Transformer (20/40 ms lookahead, 768d, .safetensors)",
+      "size_hint": "~36 MB",
+      "license": "MIT",
+      "category": "frontend",
+      "required": true,
+      "hf_repo": "tkgstrator/mvc-mlx",
+      "hf_path": "content_student_v3.safetensors",
+      "url": "https://huggingface.co/tkgstrator/mvc-mlx/resolve/main/content_student_v3.safetensors?download=true",
+      "sha256": null
+    },
+    {
+      "id": "rmvpe_student",
+      "name": "RMVPEStudent",
+      "filename": "rmvpe_student.safetensors",
+      "subtitle": "3.16M causal pitch & voicing frontend (20 ms lookahead, .safetensors)",
+      "size_hint": "~6.0 MB",
+      "license": "MIT",
+      "category": "frontend",
+      "required": true,
+      "hf_repo": "tkgstrator/mvc-mlx",
+      "hf_path": "rmvpe_student.safetensors",
+      "url": "https://huggingface.co/tkgstrator/mvc-mlx/resolve/main/rmvpe_student.safetensors?download=true",
+      "sha256": null
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 610" width="1120" height="610">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e5e9f2" stroke-width="1"/>
+    </pattern>
+    <filter id="tileShadow" x="-12%" y="-12%" width="124%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(15, 23, 42, 0.06)"/>
+    </filter>
+    <marker id="arrAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrNeutral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; fill: #182030; }
+    .sub { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 400; fill: #64748b; }
+    .glabel { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; font-size: 12.5px; }
+    .nname { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; font-size: 12.5px; fill: #182030; text-anchor: middle; }
+    .nrole { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; font-weight: 500; font-size: 10px; fill: #64748b; text-anchor: middle; letter-spacing: 0.03em; }
+    .elabel { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; font-weight: 600; font-size: 10px; fill: #334155; text-anchor: middle;
+               paint-order: stroke; stroke: #f8f9fc; stroke-width: 5px; stroke-linejoin: round; letter-spacing: 0.03em; }
+    .elabel-a { fill: #2563eb; }
+    .elabel-o { fill: #d97706; }
+    .elabel-g { fill: #059669; }
+    .mono { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; }
+    .sans { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; }
+  </style>
+  <rect width="1120" height="610" rx="14" fill="#f8f9fc"/>
+  <rect width="1120" height="610" rx="14" fill="url(#grid)"/>
+  <rect x="0.75" y="0.75" width="1118.5" height="608.5" rx="13.5" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <text x="32" y="36" class="mono" font-size="11" font-weight="700" fill="#059669" letter-spacing="0.08em">BENCHMARK // CONVERSION SPEED &amp; THROUGHPUT (PURE SWIFT MLX · ZERO PYTHON)</text>
+  <text x="32" y="62" class="title" font-size="21">変換速度・スループット実測（Apple M1 Ultra · Pure Swift mlx-swift vs RVC v2）</text>
+  <line x1="32" y1="78" x2="1088" y2="78" stroke="#cbd5e1" stroke-width="1"/>
+
+  <!-- Left Card: Online Compute Speed -->
+  <rect x="32" y="94" width="540" height="476" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="48" y="118" class="title" font-size="13.5">Online チャンク処理時間（上が高速 · 速い順）</text>
+  <rect x="434" y="103" width="124" height="22" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
+  <text x="496" y="118" class="mono" font-size="10.5" font-weight="700" fill="#059669" text-anchor="middle">↓ 短いほど高速</text>
+  <line x1="356.9" y1="136" x2="356.9" y2="544" stroke="#059669" stroke-width="1.3" stroke-dasharray="4 3"/>
+  <text x="360.9" y="544" class="mono" font-size="9.2" font-weight="700" fill="#059669">20ms RT上限 (RTF=1.0)</text>
+    
+  <text x="54" y="155" class="sans" font-size="11.5" font-weight="600" fill="#182030">1. MVC Stage 3.5 Small (24 kHz)</text>
+  <text x="54" y="172" class="mono" font-size="9.2" fill="#64748b">M1 Ultra · 20ms chunk · RTF 0.44</text>
+  <rect x="296" y="145" width="198" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="296" y="145" width="26.8" height="15" rx="4" fill="#64748b"/>
+  <text x="328.8" y="157" class="mono" font-size="10.5" font-weight="700" fill="#64748b">8.8 ms</text>  <rect x="44" y="204" width="516" height="54" rx="8" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
+  <text x="54" y="221" class="sans" font-size="11.5" font-weight="700" fill="#182030">2. MVC v6 Pure Swift (48 kHz)</text>
+  <text x="54" y="238" class="mono" font-size="9.2" fill="#64748b">M1 Ultra · 20ms chunk · p95 19.0ms · RTF 0.83</text>
+  <rect x="296" y="211" width="198" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="296" y="211" width="50.3" height="15" rx="4" fill="#059669"/>
+  <text x="352.3" y="223" class="mono" font-size="10.5" font-weight="700" fill="#059669">16.5 ms</text>  
+  <text x="54" y="287" class="sans" font-size="11.5" font-weight="600" fill="#182030">3. MVC v5 NSF-HiFiGAN (48 kHz)</text>
+  <text x="54" y="304" class="mono" font-size="9.2" fill="#64748b">M1 Ultra · 20ms chunk · RTF 0.95</text>
+  <rect x="296" y="277" width="198" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="296" y="277" width="57.9" height="15" rx="4" fill="#64748b"/>
+  <text x="359.9" y="289" class="mono" font-size="10.5" font-weight="700" fill="#64748b">19.0 ms</text>  
+  <text x="54" y="353" class="sans" font-size="11.5" font-weight="600" fill="#182030">4. MVC v4.1 Snake (48 kHz)</text>
+  <text x="54" y="370" class="mono" font-size="9.2" fill="#64748b">M1 Ultra · 40ms chunk · RTF 0.75</text>
+  <rect x="296" y="343" width="198" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="296" y="343" width="91.4" height="15" rx="4" fill="#64748b"/>
+  <text x="393.4" y="355" class="mono" font-size="10.5" font-weight="700" fill="#64748b">30.0 ms</text>  
+  <text x="54" y="419" class="sans" font-size="11.5" font-weight="600" fill="#182030">5. RVC v2 Online 120ms (40 kHz)</text>
+  <text x="54" y="436" class="mono" font-size="9.2" fill="#64748b">専用 GPU · 20ms枠超過 (長チャンク必須)</text>
+  <rect x="296" y="409" width="198" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="296" y="409" width="167.5" height="15" rx="4" fill="#d97706"/>
+  <text x="469.5" y="421" class="mono" font-size="10.5" font-weight="700" fill="#d97706">55.0 ms</text>  
+  <text x="54" y="485" class="sans" font-size="11.5" font-weight="600" fill="#182030">6. RVC v2 Online 250ms (40 kHz)</text>
+  <text x="54" y="502" class="mono" font-size="9.2" fill="#64748b">専用 GPU · 20ms枠超過 (長チャンク必須)</text>
+  <rect x="296" y="475" width="198" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="296" y="475" width="176.7" height="15" rx="4" fill="#dc2626"/>
+  <text x="478.7" y="487" class="mono" font-size="10.5" font-weight="700" fill="#dc2626">58.0 ms</text>
+  <text x="48" y="558" class="mono" font-size="9.5" fill="#64748b">※ Pure Swift mlx-swift (Release + Metal グラフ融合) は p95=18.95ms でも 20ms 枠内</text>
+
+  <!-- Right Top Card: Offline Speed -->
+  <rect x="596" y="94" width="492" height="214" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="614" y="118" class="title" font-size="13.5">Offline 48 kHz ファイル変換速度（上が高速）</text>
+  <rect x="954" y="103" width="120" height="22" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="1014" y="118" class="mono" font-size="10.5" font-weight="700" fill="#2563eb" text-anchor="middle">↑ 高いほど高速</text>
+    <text x="614" y="153" class="sans" font-size="11" font-weight="700" fill="#182030">1. MVC v6 長尺バッチ (48 kHz · 6.84s→363ms)</text>
+  <rect x="614" y="161" width="190" height="12" rx="3" fill="#e2e8f0"/>
+  <rect x="614" y="161" width="178.6" height="12" rx="3" fill="#2563eb"/>
+  <text x="798.6" y="171" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">18.8× RT (1分音声を約 3.2 秒)</text>  <text x="614" y="197" class="sans" font-size="11" font-weight="700" fill="#182030">2. MVC v6 Pure Swift (48 kHz · 1.00s→86ms)</text>
+  <rect x="614" y="205" width="190" height="12" rx="3" fill="#e2e8f0"/>
+  <rect x="614" y="205" width="110.2" height="12" rx="3" fill="#059669"/>
+  <text x="730.2" y="215" class="mono" font-size="10.5" font-weight="700" fill="#059669">11.6× RT (単発クリップ &lt; 0.1 秒)</text>  <text x="614" y="241" class="sans" font-size="11" font-weight="500" fill="#182030">3. リアルタイム等倍ライン (1.0× RT)</text>
+  <rect x="614" y="249" width="190" height="12" rx="3" fill="#e2e8f0"/>
+  <rect x="614" y="249" width="9.5" height="12" rx="3" fill="#64748b"/>
+  <text x="629.5" y="259" class="mono" font-size="10.5" font-weight="700" fill="#64748b">1.0× RT (基準)</text>
+  <text x="614" y="294" class="mono" font-size="9.5" fill="#64748b">※ 同一 .safetensors 重みで Online / Offline 両対応・変換品質劣化ゼロ</text>
+
+  <!-- Right Bottom Card: Stage Breakdown & Runtime KPIs -->
+  <rect x="596" y="324" width="492" height="246" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="614" y="348" class="title" font-size="13.5">20 ms チャンク処理内訳（計 16.5 ms）&amp; ランタイム指標</text>
+  <text x="614" y="370" class="mono" font-size="10" fill="#64748b">Apple M1 Ultra · FP16 Decoder + FP32 Flow · In-Process SwiftUI</text>
+  <rect x="614.0" y="384" width="69.5" height="22" rx="4" fill="#2563eb"/><text x="649.8" y="399" class="mono" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">2.6ms</text><rect x="685.5" y="384" width="36.5" height="22" rx="4" fill="#059669"/><rect x="724.1" y="384" width="281.4" height="22" rx="4" fill="#7c3aed"/><text x="865.8" y="399" class="mono" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">10.3ms</text><rect x="1007.5" y="384" width="58.5" height="22" rx="4" fill="#d97706"/><text x="1037.7" y="399" class="mono" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">2.2ms</text>
+  <rect x="614" y="416" width="9" height="9" rx="2" fill="#2563eb"/><text x="627" y="424" class="mono" font-size="9.5" fill="#334155">Content-v3 2.6ms</text><rect x="728" y="416" width="9" height="9" rx="2" fill="#059669"/><text x="741" y="424" class="mono" font-size="9.5" fill="#334155">RMVPE 1.4ms</text><rect x="842" y="416" width="9" height="9" rx="2" fill="#7c3aed"/><text x="855" y="424" class="mono" font-size="9.5" fill="#334155">VITS48 10.3ms</text><rect x="956" y="416" width="9" height="9" rx="2" fill="#d97706"/><text x="969" y="424" class="mono" font-size="9.5" fill="#334155">Mel/Audio 2.2ms</text>
+
+  <!-- 3 Flat KPI Tiles -->
+  <rect x="614" y="446" width="144" height="72" rx="8" fill="#eff2f7" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="626" y="465" class="mono" font-size="9.5" fill="#64748b">VOICE SWITCH</text>
+  <text x="626" y="489" class="mono" font-size="16" font-weight="700" fill="#059669">&lt; 1 ms</text>
+  <text x="626" y="506" class="mono" font-size="9" fill="#64748b">Zero-Copy 切替</text>
+
+  <rect x="770" y="446" width="144" height="72" rx="8" fill="#eff2f7" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="782" y="465" class="mono" font-size="9.5" fill="#64748b">ONLINE P50 / P95</text>
+  <text x="782" y="489" class="mono" font-size="14.5" font-weight="700" fill="#2563eb">16.5 / 19.0ms</text>
+  <text x="782" y="506" class="mono" font-size="9" fill="#64748b">48 kHz フル推論</text>
+
+  <rect x="926" y="446" width="144" height="72" rx="8" fill="#eff2f7" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="938" y="465" class="mono" font-size="9.5" fill="#64748b">MLX LORA TRAIN</text>
+  <text x="938" y="489" class="mono" font-size="14.5" font-weight="700" fill="#7c3aed">~0.6 s/step</text>
+  <text x="938" y="506" class="mono" font-size="9" fill="#64748b">On-Device Swift</text>
+
+  <text x="614" y="550" class="mono" font-size="9.5" fill="#64748b">※ 推論・ボイス切替・LoRA 学習のすべてが Python 不要の単一ネイティブアプリで完結</text>
+
+  <text x="32" y="592" class="mono" font-size="10.5" fill="#64748b">実測環境: Apple M1 Ultra (macOS / mlx-swift Release) · 比較対象: RVC v2 Online (専用 GPU)</text>
+</svg>

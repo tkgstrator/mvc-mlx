@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+
+# Never commit model weights, audio datasets, or local benchmark dumps
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.ckpt
+*.bin
+*.npz
+*.npy
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.ogg
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+weights/
+datasets/
+data/
+runs/
+logs/
+.DS_Store

@@ -1,0 +1,392 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000065 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000064 /* AudioDeviceManager.swift */; };
+		A10000000000000000000067 /* Dialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000066 /* Dialogs.swift */; };
+		A10000000000000000000069 /* LiveAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000068 /* LiveAudioEngine.swift */; };
+		A1000000000000000000006D /* MVCStudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006C /* MVCStudioApp.swift */; };
+		A1000000000000000000006F /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006E /* Models.swift */; };
+		A10000000000000000000073 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000072 /* SettingsView.swift */; };
+		A10000000000000000000075 /* StudioViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000074 /* StudioViewModel.swift */; };
+		A10000000000000000000077 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000076 /* Theme.swift */; };
+		A10000000000000000000079 /* TopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000078 /* TopView.swift */; };
+		A1000000000000000000007B /* MVCStudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000007A /* MVCStudioTests.swift */; };
+		A100000000000000000001F5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A100000000000000000001F4 /* Assets.xcassets */; };
+		A10000000000000000000191 /* ModelDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000190 /* ModelDownloader.swift */; };
+		A10000000000000000000401 /* MVCInference in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000402 /* MVCInference */; };
+		A10000000000000000000403 /* MVCInference in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000404 /* MVCInference */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000323 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000384 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000320;
+			remoteInfo = MVCStudio;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000064 /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceManager.swift; sourceTree = "<group>"; };
+		A10000000000000000000066 /* Dialogs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dialogs.swift; sourceTree = "<group>"; };
+		A10000000000000000000068 /* LiveAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioEngine.swift; sourceTree = "<group>"; };
+		A1000000000000000000006C /* MVCStudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MVCStudioApp.swift; sourceTree = "<group>"; };
+		A1000000000000000000006E /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		A10000000000000000000072 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A10000000000000000000074 /* StudioViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioViewModel.swift; sourceTree = "<group>"; };
+		A10000000000000000000076 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		A10000000000000000000078 /* TopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopView.swift; sourceTree = "<group>"; };
+		A1000000000000000000007A /* MVCStudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MVCStudioTests.swift; sourceTree = "<group>"; };
+		A100000000000000000001F4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A100000000000000000001F6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A100000000000000000001F7 /* MVCStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MVCStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A100000000000000000001F8 /* MVCStudioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MVCStudioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000190 /* ModelDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloader.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A100000000000000000002BD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000401 /* MVCInference in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A100000000000000000002C0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000403 /* MVCInference in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000258 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000259 /* Sources/MVCStudio */,
+				A1000000000000000000025A /* Resources */,
+				A1000000000000000000025B /* Tests/MVCStudioTests */,
+				A1000000000000000000025C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000259 /* Sources/MVCStudio */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000064 /* AudioDeviceManager.swift */,
+				A10000000000000000000066 /* Dialogs.swift */,
+				A10000000000000000000068 /* LiveAudioEngine.swift */,
+				A1000000000000000000006C /* MVCStudioApp.swift */,
+				A1000000000000000000006E /* Models.swift */,
+				A10000000000000000000190 /* ModelDownloader.swift */,
+				A10000000000000000000072 /* SettingsView.swift */,
+				A10000000000000000000074 /* StudioViewModel.swift */,
+				A10000000000000000000076 /* Theme.swift */,
+				A10000000000000000000078 /* TopView.swift */,
+			);
+			path = Sources/MVCStudio;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000025A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A100000000000000000001F4 /* Assets.xcassets */,
+				A100000000000000000001F6 /* Info.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000025B /* Tests/MVCStudioTests */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000007A /* MVCStudioTests.swift */,
+			);
+			path = Tests/MVCStudioTests;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000025C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A100000000000000000001F7 /* MVCStudio.app */,
+				A100000000000000000001F8 /* MVCStudioTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000320 /* MVCStudio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000388 /* Build configuration list for PBXNativeTarget "MVCStudio" */;
+			buildPhases = (
+				A100000000000000000002BC /* Sources */,
+				A100000000000000000002BD /* Frameworks */,
+				A100000000000000000002BE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MVCStudio;
+			packageProductDependencies = (
+				A10000000000000000000402 /* MVCInference */,
+			);
+			productName = MVCStudio;
+			productReference = A100000000000000000001F7 /* MVCStudio.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000321 /* MVCStudioTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000038B /* Build configuration list for PBXNativeTarget "MVCStudioTests" */;
+			buildPhases = (
+				A100000000000000000002BF /* Sources */,
+				A100000000000000000002C0 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000322 /* PBXTargetDependency */,
+			);
+			name = MVCStudioTests;
+			packageProductDependencies = (
+				A10000000000000000000404 /* MVCInference */,
+			);
+			productName = MVCStudioTests;
+			productReference = A100000000000000000001F8 /* MVCStudioTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000384 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A10000000000000000000321 = {
+						TestTargetID = A10000000000000000000320;
+					};
+				};
+			};
+			buildConfigurationList = A10000000000000000000385 /* Build configuration list for PBXProject "MVCStudio" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ja;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ja,
+				Base,
+			);
+			mainGroup = A10000000000000000000258;
+			packageReferences = (
+				A10000000000000000000400 /* XCLocalSwiftPackageReference "Packages/MVCInference" */,
+			);
+			productRefGroup = A1000000000000000000025C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000320 /* MVCStudio */,
+				A10000000000000000000321 /* MVCStudioTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A100000000000000000002BE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A100000000000000000001F5 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A100000000000000000002BC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000065 /* AudioDeviceManager.swift in Sources */,
+				A10000000000000000000067 /* Dialogs.swift in Sources */,
+				A10000000000000000000069 /* LiveAudioEngine.swift in Sources */,
+				A1000000000000000000006D /* MVCStudioApp.swift in Sources */,
+				A1000000000000000000006F /* Models.swift in Sources */,
+				A10000000000000000000191 /* ModelDownloader.swift in Sources */,
+				A10000000000000000000073 /* SettingsView.swift in Sources */,
+				A10000000000000000000075 /* StudioViewModel.swift in Sources */,
+				A10000000000000000000077 /* Theme.swift in Sources */,
+				A10000000000000000000079 /* TopView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A100000000000000000002BF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000007B /* MVCStudioTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000322 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000320 /* MVCStudio */;
+			targetProxy = A10000000000000000000323 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000386 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_TESTABILITY = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000387 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A10000000000000000000389 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.tkgstrator.MVCStudio;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A1000000000000000000038A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.tkgstrator.MVCStudio;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A1000000000000000000038C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.tkgstrator.MVCStudioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MVCStudio.app/Contents/MacOS/MVCStudio";
+			};
+			name = Debug;
+		};
+		A1000000000000000000038D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.tkgstrator.MVCStudioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MVCStudio.app/Contents/MacOS/MVCStudio";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000385 /* Build configuration list for PBXProject "MVCStudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000386 /* Debug */,
+				A10000000000000000000387 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000388 /* Build configuration list for PBXNativeTarget "MVCStudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000389 /* Debug */,
+				A1000000000000000000038A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000038B /* Build configuration list for PBXNativeTarget "MVCStudioTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000038C /* Debug */,
+				A1000000000000000000038D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A10000000000000000000400 /* XCLocalSwiftPackageReference "Packages/MVCInference" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MVCInference;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000402 /* MVCInference */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MVCInference;
+		};
+		A10000000000000000000404 /* MVCInference */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MVCInference;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A10000000000000000000384 /* Project object */;
+}

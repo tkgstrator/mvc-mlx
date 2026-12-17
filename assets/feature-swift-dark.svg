@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 290" width="1040" height="290">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e2636" stroke-width="1"/>
+    </pattern>
+    <filter id="tileShadow" x="-12%" y="-12%" width="124%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(0, 0, 0, 0.35)"/>
+    </filter>
+    <marker id="arrAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrNeutral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34d399"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; fill: #f1f5f9; }
+    .sub { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 400; fill: #94a3b8; }
+    .glabel { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; font-size: 12.5px; }
+    .nname { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; font-size: 12.5px; fill: #f1f5f9; text-anchor: middle; }
+    .nrole { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; font-weight: 500; font-size: 10px; fill: #94a3b8; text-anchor: middle; letter-spacing: 0.03em; }
+    .elabel { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; font-weight: 600; font-size: 10px; fill: #cbd5e1; text-anchor: middle;
+               paint-order: stroke; stroke: #121620; stroke-width: 5px; stroke-linejoin: round; letter-spacing: 0.03em; }
+    .elabel-a { fill: #60a5fa; }
+    .elabel-o { fill: #fbbf24; }
+    .elabel-g { fill: #34d399; }
+    .mono { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; }
+    .sans { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; }
+  </style>
+  <rect width="1040" height="290" rx="14" fill="#121620"/>
+  <rect width="1040" height="290" rx="14" fill="url(#grid)"/>
+  <rect x="0.75" y="0.75" width="1038.5" height="288.5" rx="13.5" fill="none" stroke="#334155" stroke-width="1.5"/>
+  <text x="28" y="30" class="mono" font-size="10.5" font-weight="700" fill="#60a5fa" letter-spacing="0.08em">03 // ZERO-PYTHON PURE SWIFT DIRECT EXECUTION</text>
+  <rect x="816" y="16" width="196" height="24" rx="6" fill="#172540" stroke="#2563eb" stroke-width="1"/>
+  <text x="914" y="32" class="mono" font-size="10.5" font-weight="700" fill="#60a5fa" text-anchor="middle">IPC / 通信遅延 = 0.0 ms</text>
+  <text x="28" y="54" class="title" font-size="18.5">完全 Python レス・Pure Swift (mlx-swift) 直結による超低オーバーヘッド</text>
+  <line x1="28" y1="68" x2="1012" y2="68" stroke="#334155" stroke-width="1"/>
+  <!-- Track 1: MVC-MLX Direct -->
+  <rect x="28" y="84" width="984" height="76" rx="10" fill="#181e2b" stroke="#047857" stroke-width="1.3"/>
+  <text x="44" y="105" class="mono" font-size="10.5" font-weight="700" fill="#34d399">MVC-MLX（Pure Swift 単一プロセス・Python / ローカルサーバー / ブリッジ一切なし）</text>
+
+  <rect x="44" y="114" width="168" height="34" rx="7" fill="#112822" stroke="#047857" stroke-width="1.2"/>
+  <text x="128" y="135" class="sans" font-size="11.5" font-weight="700" fill="#f1f5f9" text-anchor="middle">CoreAudio マイク入力</text>
+  <path d="M 216 131 L 260 131" fill="none" stroke="#34d399" stroke-width="2.2" marker-end="url(#arrGreen)"/>
+
+  <rect x="266" y="114" width="290" height="34" rx="7" fill="#172540" stroke="#2563eb" stroke-width="1.4"/>
+  <text x="411" y="135" class="sans" font-size="11.5" font-weight="700" fill="#60a5fa" text-anchor="middle">mlx-swift Metal GPU (Compiled Graph)</text>
+  <path d="M 560 131 L 604 131" fill="none" stroke="#34d399" stroke-width="2.2" marker-end="url(#arrGreen)"/>
+
+  <rect x="610" y="114" width="154" height="34" rx="7" fill="#112822" stroke="#047857" stroke-width="1.2"/>
+  <text x="687" y="135" class="sans" font-size="11.5" font-weight="700" fill="#f1f5f9" text-anchor="middle">48 kHz 直接出力</text>
+
+  <rect x="782" y="114" width="214" height="34" rx="7" fill="#1a202e" stroke="#334155" stroke-width="1"/>
+  <text x="889" y="135" class="mono" font-size="11" font-weight="700" fill="#34d399" text-anchor="middle">p50 16.5ms · 切替 &lt; 1ms</text>
+
+  <!-- Track 2: Legacy Python Bridge -->
+  <rect x="28" y="172" width="984" height="86" rx="10" fill="#181e2b" stroke="#334155" stroke-width="1.1"/>
+  <text x="44" y="193" class="mono" font-size="10.5" fill="#94a3b8">従来構成（Python + HTTP / IPC ブリッジアダプタ経由）</text>
+
+  <rect x="44" y="203" width="110" height="32" rx="6" fill="#1a202e" stroke="#334155" stroke-width="1"/>
+  <text x="99" y="223" class="mono" font-size="10" fill="#94a3b8" text-anchor="middle">GUI / Mic</text>
+  <path d="M 158 219 L 184 219" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+  <rect x="188" y="203" width="136" height="32" rx="6" fill="#2d161b" stroke="#f87171" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="256" y="223" class="mono" font-size="10" font-weight="700" fill="#f87171" text-anchor="middle">HTTP / IPC 通信</text>
+  <path d="M 328 219 L 354 219" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+  <rect x="358" y="203" width="144" height="32" rx="6" fill="#2d161b" stroke="#f87171" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="430" y="223" class="mono" font-size="10" font-weight="700" fill="#f87171" text-anchor="middle">Python + GIL</text>
+  <path d="M 506 219 L 532 219" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+  <rect x="536" y="203" width="116" height="32" rx="6" fill="#1a202e" stroke="#334155" stroke-width="1"/>
+  <text x="594" y="223" class="mono" font-size="10" fill="#94a3b8" text-anchor="middle">GPU 推論</text>
+  <path d="M 656 219 L 682 219" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+  <rect x="686" y="203" width="118" height="32" rx="6" fill="#2d161b" stroke="#f87171" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="745" y="223" class="mono" font-size="10" font-weight="700" fill="#f87171" text-anchor="middle">再シリアライズ</text>
+  <path d="M 808 219 L 834 219" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+  <rect x="838" y="203" width="158" height="32" rx="6" fill="#1a202e" stroke="#334155" stroke-width="1"/>
+  <text x="917" y="223" class="mono" font-size="10" fill="#94a3b8" text-anchor="middle">音声出力 (+遅延増)</text>
+
+  <text x="28" y="278" class="mono" font-size="10" fill="#94a3b8">実重み数値パリティ: CausalLogMel MAE 0.000 · RMVPE 0.000 Hz (100/100) · ContentStudent cos 1.0000 · VITS48 2.8e-6</text>
+</svg>

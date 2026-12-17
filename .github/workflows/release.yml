@@ -1,0 +1,78 @@
+name: Release DMG
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (e.g. v0.6.0)"
+        required: true
+        default: "v0.6.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-dmg:
+    name: Build Apple Silicon MVCStudio.dmg
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build MVCStudio.app (Release, Apple Silicon arm64)
+        working-directory: app
+        run: |
+          xcodebuild \
+            -project MVCStudio.xcodeproj \
+            -scheme MVCStudio \
+            -configuration Release \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/mvc-release-dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package MVCStudio.dmg
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          APP_PATH="$RUNNER_TEMP/mvc-release-dd/Build/Products/Release/MVCStudio.app"
+          STAGE="$RUNNER_TEMP/dmg-stage"
+          OUT_DIR="$RUNNER_TEMP/release-assets"
+          DMG_NAME="MVCStudio-${TAG}-arm64.dmg"
+
+          mkdir -p "$STAGE" "$OUT_DIR"
+          cp -R "$APP_PATH" "$STAGE/MVCStudio.app"
+          ln -s /Applications "$STAGE/Applications"
+
+          hdiutil create \
+            -volname "MVCStudio ${TAG}" \
+            -srcfolder "$STAGE" \
+            -ov \
+            -format UDZO \
+            "$OUT_DIR/$DMG_NAME"
+
+          cp models.json "$OUT_DIR/models.json"
+          (cd "$OUT_DIR" && shasum -a 256 "$DMG_NAME" models.json > SHA256SUMS.txt)
+          ls -lh "$OUT_DIR"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "MVCStudio ${{ steps.meta.outputs.tag }} (Apple Silicon)"
+          generate_release_notes: true
+          files: |
+            ${{ runner.temp }}/release-assets/*.dmg
+            ${{ runner.temp }}/release-assets/SHA256SUMS.txt
+            ${{ runner.temp }}/release-assets/models.json
