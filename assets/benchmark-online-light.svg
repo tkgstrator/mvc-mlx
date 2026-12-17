@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" width="1120" height="690">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 660" width="1120" height="660">
   <defs>
     <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
       <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e5e9f2" stroke-width="1"/>
     </pattern>
     <filter id="tileShadow" x="-12%" y="-12%" width="124%" height="130%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(15, 23, 42, 0.06)"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(15, 23, 42, 0.05)"/>
     </filter>
     <marker id="arrAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563eb"/>
@@ -33,138 +33,131 @@
     .mono { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; }
     .sans { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; }
   </style>
-  <rect width="1120" height="690" rx="14" fill="#f8f9fc"/>
-  <rect width="1120" height="690" rx="14" fill="url(#grid)"/>
-  <rect x="0.75" y="0.75" width="1118.5" height="688.5" rx="13.5" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect width="1120" height="660" rx="12" fill="#f8f9fc"/>
+  <rect width="1120" height="660" rx="12" fill="url(#grid)"/>
+  <text x="28" y="32" class="mono" font-size="10.5" font-weight="700" fill="#2563eb" letter-spacing="0.08em">BENCHMARK // ONLINE REAL-TIME STREAMING (OBJECTIVE METRICS)</text>
+  <text x="1092" y="32" class="mono" font-size="10.5" font-weight="700" fill="#64748b" text-anchor="end">Best-First Sorted</text>
+  <text x="28" y="57" class="title" font-size="19">既存技術との客観比較 — Online Streaming（厳密因果 · Common Voice JA 全 8 発話）</text>
+  <line x1="28" y1="72" x2="1092" y2="72" stroke="#cbd5e1" stroke-width="1"/>
 
-  <!-- Header -->
-  <text x="32" y="36" class="mono" font-size="11" font-weight="700" fill="#2563eb" letter-spacing="0.08em">BENCHMARK // ONLINE REAL-TIME STREAMING (OBJECTIVE METRICS)</text>
-  <text x="32" y="62" class="title" font-size="21">既存技術との客観比較 — Online Streaming（厳密因果 · Common Voice JA 全8発話）</text>
-  <line x1="32" y1="78" x2="1088" y2="78" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="566" y1="88" x2="566" y2="616" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="596" y1="336" x2="1092" y2="336" stroke="#cbd5e1" stroke-width="1"/>
 
-  <!-- Left Card: Latency strictly ascending -->
-  <rect x="32" y="94" width="540" height="552" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
-  <text x="48" y="118" class="title" font-size="13.5">総アルゴリズム遅延（上が低遅延）&amp; 計算時間</text>
-  <rect x="428" y="103" width="130" height="22" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
-  <text x="493" y="118" class="mono" font-size="10.5" font-weight="700" fill="#059669" text-anchor="middle">↓ 低いほど低遅延</text>
+  <!-- Left Column: Latency -->
+  <text x="28" y="104" class="title" font-size="13.5">総アルゴリズム遅延（上が低遅延）&amp; 計算時間</text>
+  <text x="546" y="104" class="mono" font-size="10" font-weight="700" fill="#059669" text-anchor="end">↓ 低いほど低遅延</text>
     
-  <text x="54" y="149" class="sans" font-size="11.5" font-weight="600" fill="#182030">1. Beatrice v2 (24 kHz)</text>
-  <text x="54" y="165" class="mono" font-size="9.2" fill="#64748b">CPU RT · UTMOS 1.772 · Sim 0.933 · Cont 0.661</text>
-  <rect x="314" y="141" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="141" width="53.7" height="15" rx="4" fill="#64748b"/>
-  <text x="373.7" y="153" class="mono" font-size="10.5" font-weight="700" fill="#64748b">80 ms</text>  
-  <text x="54" y="200" class="sans" font-size="11.5" font-weight="600" fill="#182030">2. MVC Small (24 kHz)</text>
-  <text x="54" y="216" class="mono" font-size="9.2" fill="#64748b">8.8 ms (M1U) · UTMOS 2.519 · Sim 0.959 · Cont 0.728</text>
-  <rect x="314" y="192" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="192" width="67.1" height="15" rx="4" fill="#64748b"/>
-  <text x="387.1" y="204" class="mono" font-size="10.5" font-weight="700" fill="#64748b">100 ms</text>  <rect x="44" y="236" width="516" height="44" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-  <text x="54" y="251" class="sans" font-size="11.5" font-weight="700" fill="#182030">3. MVC v6 Hybrid (48 kHz)</text>
-  <text x="54" y="267" class="mono" font-size="9.2" fill="#64748b">16.5 ms (M1U Swift) · UTMOS 2.227 · Sim 0.944 · Cont 0.692</text>
-  <rect x="314" y="243" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="243" width="80.6" height="15" rx="4" fill="#059669"/>
-  <text x="400.6" y="255" class="mono" font-size="10.5" font-weight="700" fill="#059669">120 ms</text>  
-  <text x="54" y="302" class="sans" font-size="11.5" font-weight="600" fill="#182030">4. MVC v5 NSF-HiFi (48 kHz)</text>
-  <text x="54" y="318" class="mono" font-size="9.2" fill="#64748b">19.0 ms (M1U) · UTMOS 2.338 · Sim 0.941 · Cont 0.720</text>
-  <rect x="314" y="294" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="294" width="80.6" height="15" rx="4" fill="#64748b"/>
-  <text x="400.6" y="306" class="mono" font-size="10.5" font-weight="700" fill="#64748b">120 ms</text>  
-  <text x="54" y="353" class="sans" font-size="11.5" font-weight="600" fill="#182030">5. RVC v2 Online (40 kHz)</text>
-  <text x="54" y="369" class="mono" font-size="9.2" fill="#64748b">55.0 ms (GPU) · UTMOS 2.011 · Sim 0.947 · Cont 0.669</text>
-  <rect x="314" y="345" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="345" width="80.6" height="15" rx="4" fill="#dc2626"/>
-  <text x="400.6" y="357" class="mono" font-size="10.5" font-weight="700" fill="#dc2626">120 ms</text>  <rect x="44" y="389" width="516" height="44" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-  <text x="54" y="404" class="sans" font-size="11.5" font-weight="700" fill="#182030">6. MVC v6 PureOn (48 kHz)</text>
-  <text x="54" y="420" class="mono" font-size="9.2" fill="#64748b">16.5 ms (M1U Swift) · UTMOS 2.253 · Sim 0.943 · Cont 0.710</text>
-  <rect x="314" y="396" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="396" width="94.0" height="15" rx="4" fill="#2563eb"/>
-  <text x="414.0" y="408" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">140 ms</text>  <rect x="44" y="440" width="516" height="44" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-  <text x="54" y="455" class="sans" font-size="11.5" font-weight="700" fill="#182030">7. MVC v6 Hybrid (48 kHz)</text>
-  <text x="54" y="471" class="mono" font-size="9.2" fill="#64748b">16.5 ms (M1U Swift) · UTMOS 2.256 · Sim 0.944 · Cont 0.698</text>
-  <rect x="314" y="447" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="447" width="94.0" height="15" rx="4" fill="#059669"/>
-  <text x="414.0" y="459" class="mono" font-size="10.5" font-weight="700" fill="#059669">140 ms</text>  
-  <text x="54" y="506" class="sans" font-size="11.5" font-weight="600" fill="#182030">8. MVC v4.1 Snake (48 kHz)</text>
-  <text x="54" y="522" class="mono" font-size="9.2" fill="#64748b">30.0 ms (M1U) · UTMOS 2.444 · Sim 0.939 · Cont 0.731</text>
-  <rect x="314" y="498" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="498" width="94.0" height="15" rx="4" fill="#64748b"/>
-  <text x="414.0" y="510" class="mono" font-size="10.5" font-weight="700" fill="#64748b">140 ms</text>  
-  <text x="54" y="557" class="sans" font-size="11.5" font-weight="600" fill="#182030">9. RVC v2 Online (40 kHz)</text>
-  <text x="54" y="573" class="mono" font-size="9.2" fill="#64748b">58.0 ms (GPU) · UTMOS 2.280 · Sim 0.959 · Cont 0.679</text>
-  <rect x="314" y="549" width="188" height="15" rx="4" fill="#e2e8f0"/>
-  <rect x="314" y="549" width="167.9" height="15" rx="4" fill="#d97706"/>
-  <text x="487.9" y="561" class="mono" font-size="10.5" font-weight="700" fill="#d97706">250 ms</text>
-  <text x="48" y="628" class="mono" font-size="9.5" fill="#64748b">※ 青/緑ハイライト = MVC v6 (48 kHz)。RVC Online は専用 GPU でも 55–58 ms/chunk。</text>
+  <text x="40" y="133" class="sans" font-size="11.5" font-weight="600" fill="#182030">1. Beatrice v2 (24 kHz)</text>
+  <text x="40" y="149" class="mono" font-size="9.2" fill="#64748b">CPU RT · UTMOS 1.772 · Sim 0.933 · Cont 0.661</text>
+  <rect x="304" y="125" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="125" width="53.7" height="15" rx="4" fill="#64748b"/>
+  <text x="363.7" y="137" class="mono" font-size="10.5" font-weight="700" fill="#64748b">80 ms</text>  
+  <text x="40" y="184" class="sans" font-size="11.5" font-weight="600" fill="#182030">2. MVC Small (24 kHz)</text>
+  <text x="40" y="200" class="mono" font-size="9.2" fill="#64748b">8.8 ms (M1U) · UTMOS 2.519 · Sim 0.959 · Cont 0.728</text>
+  <rect x="304" y="176" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="176" width="67.1" height="15" rx="4" fill="#64748b"/>
+  <text x="377.1" y="188" class="mono" font-size="10.5" font-weight="700" fill="#64748b">100 ms</text>  <rect x="28" y="223" width="3.5" height="32" rx="1.75" fill="#059669"/>
+  <text x="40" y="235" class="sans" font-size="11.5" font-weight="700" fill="#182030">3. MVC v6 Hybrid (48 kHz)</text>
+  <text x="40" y="251" class="mono" font-size="9.2" fill="#64748b">16.5 ms (M1U Swift) · UTMOS 2.227 · Sim 0.944 · Cont 0.692</text>
+  <rect x="304" y="227" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="227" width="80.6" height="15" rx="4" fill="#059669"/>
+  <text x="390.6" y="239" class="mono" font-size="10.5" font-weight="700" fill="#059669">120 ms</text>  
+  <text x="40" y="286" class="sans" font-size="11.5" font-weight="600" fill="#182030">4. MVC v5 NSF-HiFi (48 kHz)</text>
+  <text x="40" y="302" class="mono" font-size="9.2" fill="#64748b">19.0 ms (M1U) · UTMOS 2.338 · Sim 0.941 · Cont 0.720</text>
+  <rect x="304" y="278" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="278" width="80.6" height="15" rx="4" fill="#64748b"/>
+  <text x="390.6" y="290" class="mono" font-size="10.5" font-weight="700" fill="#64748b">120 ms</text>  
+  <text x="40" y="337" class="sans" font-size="11.5" font-weight="600" fill="#182030">5. RVC v2 Online (40 kHz)</text>
+  <text x="40" y="353" class="mono" font-size="9.2" fill="#64748b">55.0 ms (GPU) · UTMOS 2.011 · Sim 0.947 · Cont 0.669</text>
+  <rect x="304" y="329" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="329" width="80.6" height="15" rx="4" fill="#dc2626"/>
+  <text x="390.6" y="341" class="mono" font-size="10.5" font-weight="700" fill="#dc2626">120 ms</text>  <rect x="28" y="376" width="3.5" height="32" rx="1.75" fill="#2563eb"/>
+  <text x="40" y="388" class="sans" font-size="11.5" font-weight="700" fill="#182030">6. MVC v6 PureOn (48 kHz)</text>
+  <text x="40" y="404" class="mono" font-size="9.2" fill="#64748b">16.5 ms (M1U Swift) · UTMOS 2.253 · Sim 0.943 · Cont 0.710</text>
+  <rect x="304" y="380" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="380" width="94.0" height="15" rx="4" fill="#2563eb"/>
+  <text x="404.0" y="392" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">140 ms</text>  <rect x="28" y="427" width="3.5" height="32" rx="1.75" fill="#059669"/>
+  <text x="40" y="439" class="sans" font-size="11.5" font-weight="700" fill="#182030">7. MVC v6 Hybrid (48 kHz)</text>
+  <text x="40" y="455" class="mono" font-size="9.2" fill="#64748b">16.5 ms (M1U Swift) · UTMOS 2.256 · Sim 0.944 · Cont 0.698</text>
+  <rect x="304" y="431" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="431" width="94.0" height="15" rx="4" fill="#059669"/>
+  <text x="404.0" y="443" class="mono" font-size="10.5" font-weight="700" fill="#059669">140 ms</text>  
+  <text x="40" y="490" class="sans" font-size="11.5" font-weight="600" fill="#182030">8. MVC v4.1 Snake (48 kHz)</text>
+  <text x="40" y="506" class="mono" font-size="9.2" fill="#64748b">30.0 ms (M1U) · UTMOS 2.444 · Sim 0.939 · Cont 0.731</text>
+  <rect x="304" y="482" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="482" width="94.0" height="15" rx="4" fill="#64748b"/>
+  <text x="404.0" y="494" class="mono" font-size="10.5" font-weight="700" fill="#64748b">140 ms</text>  
+  <text x="40" y="541" class="sans" font-size="11.5" font-weight="600" fill="#182030">9. RVC v2 Online (40 kHz)</text>
+  <text x="40" y="557" class="mono" font-size="9.2" fill="#64748b">58.0 ms (GPU) · UTMOS 2.280 · Sim 0.959 · Cont 0.679</text>
+  <rect x="304" y="533" width="188" height="15" rx="4" fill="#e2e8f0"/>
+  <rect x="304" y="533" width="167.9" height="15" rx="4" fill="#d97706"/>
+  <text x="477.9" y="545" class="mono" font-size="10.5" font-weight="700" fill="#d97706">250 ms</text>
+  <text x="28" y="608" class="mono" font-size="9.5" fill="#64748b">※ 縦ライン印 = MVC v6 (48 kHz)。RVC Online は専用 GPU でも 55–58 ms/chunk。</text>
 
-  <!-- Right Top Card: ContPhase Breakthrough & Content Preservation (best-first) -->
-  <rect x="596" y="94" width="492" height="250" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
-  <text x="614" y="118" class="title" font-size="13.5">ContPhase 効果 &amp; 発音明瞭度（上が最良）</text>
-  <rect x="946" y="103" width="128" height="22" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-  <text x="1010" y="118" class="mono" font-size="10.5" font-weight="700" fill="#2563eb" text-anchor="middle">↑ 高いほど良い</text>
+  <!-- Right Top: ContPhase & Content -->
+  <text x="596" y="104" class="title" font-size="13.5">ContPhase 効果 &amp; 発音明瞭度（上が最良）</text>
+  <text x="1092" y="104" class="mono" font-size="10" font-weight="700" fill="#2563eb" text-anchor="end">↑ 高いほど良い</text>
 
-  <text x="614" y="148" class="sans" font-size="11.5" font-weight="700" fill="#334155">UTMOS 品質スコア (↑ 高いほど良い / 良い順)</text>
+  <text x="596" y="132" class="sans" font-size="11.5" font-weight="700" fill="#334155">UTMOS 品質スコア (↑ 高いほど良い)</text>
+  <text x="596" y="156" class="sans" font-size="11" font-weight="700" fill="#182030">1. MVC v6 + ContPhase (140ms)</text>
+  <rect x="816" y="144" width="145" height="14" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="144" width="124" height="14" rx="4" fill="#059669"/>
+  <text x="946" y="155" class="mono" font-size="10.5" font-weight="700" fill="#059669">2.256 (+0.234)</text>
 
-  <text x="614" y="172" class="sans" font-size="11" font-weight="700" fill="#182030">1. MVC v6 + ContPhase (140ms)</text>
-  <rect x="826" y="160" width="140" height="14" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="160" width="120" height="14" rx="4" fill="#059669"/>
-  <text x="952" y="171" class="mono" font-size="10.5" font-weight="700" fill="#059669">2.256 (+0.234)</text>
+  <text x="596" y="181" class="sans" font-size="11" fill="#182030">2. MVC v6 位相リセット (140ms)</text>
+  <rect x="816" y="169" width="145" height="14" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="169" width="96" height="14" rx="4" fill="#dc2626"/>
+  <text x="918" y="180" class="mono" font-size="10.5" font-weight="700" fill="#dc2626">2.022</text>
 
-  <text x="614" y="197" class="sans" font-size="11" fill="#182030">2. MVC v6 位相リセット (140ms)</text>
-  <rect x="826" y="185" width="140" height="14" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="185" width="94" height="14" rx="4" fill="#dc2626"/>
-  <text x="926" y="196" class="mono" font-size="10.5" font-weight="700" fill="#dc2626">2.022</text>
+  <text x="596" y="206" class="sans" font-size="11" fill="#182030">3. RVC v2 Online (120ms, GPU)</text>
+  <rect x="816" y="194" width="145" height="14" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="194" width="94" height="14" rx="4" fill="#d97706"/>
+  <text x="916" y="205" class="mono" font-size="10.5" font-weight="700" fill="#d97706">2.011 (-0.505)</text>
 
-  <text x="614" y="222" class="sans" font-size="11" fill="#182030">3. RVC v2 Online (120ms, GPU)</text>
-  <rect x="826" y="210" width="140" height="14" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="210" width="92" height="14" rx="4" fill="#d97706"/>
-  <text x="924" y="221" class="mono" font-size="10.5" font-weight="700" fill="#d97706">2.011 (-0.505)</text>
+  <line x1="596" y1="224" x2="1092" y2="224" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="596" y="244" class="sans" font-size="11.5" font-weight="700" fill="#334155">Lag-Aligned Content Cosine (↑ 高いほど発音保持)</text>
+  <text x="596" y="268" class="sans" font-size="11" font-weight="700" fill="#182030">1. MVC v6 PureOn (140ms)</text>
+  <rect x="816" y="257" width="145" height="14" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="257" width="128" height="14" rx="4" fill="#2563eb"/>
+  <text x="950" y="268" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">0.710</text>
 
-  <line x1="614" y1="241" x2="1070" y2="241" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="614" y="261" class="sans" font-size="11.5" font-weight="700" fill="#334155">Lag-Aligned Content Cosine (↑ 高いほど発音保持 / 良い順)</text>
+  <text x="596" y="292" class="sans" font-size="11" fill="#182030">2. RVC v2 Online (250ms)</text>
+  <rect x="816" y="281" width="145" height="14" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="281" width="105" height="14" rx="4" fill="#d97706"/>
+  <text x="927" y="292" class="mono" font-size="10.5" font-weight="700" fill="#d97706">0.679</text>
 
-  <text x="614" y="285" class="sans" font-size="11" font-weight="700" fill="#182030">1. MVC v6 PureOn (140ms)</text>
-  <rect x="826" y="274" width="140" height="14" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="274" width="124" height="14" rx="4" fill="#2563eb"/>
-  <text x="956" y="285" class="mono" font-size="10.5" font-weight="700" fill="#2563eb">0.710</text>
+  <text x="596" y="316" class="sans" font-size="11" fill="#182030">3. RVC v2 Online (120ms)</text>
+  <rect x="816" y="305" width="145" height="14" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="305" width="98" height="14" rx="4" fill="#dc2626"/>
+  <text x="920" y="316" class="mono" font-size="10.5" font-weight="700" fill="#dc2626">0.669</text>
 
-  <text x="614" y="309" class="sans" font-size="11" fill="#182030">2. RVC v2 Online (250ms)</text>
-  <rect x="826" y="298" width="140" height="14" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="298" width="102" height="14" rx="4" fill="#d97706"/>
-  <text x="934" y="309" class="mono" font-size="10.5" font-weight="700" fill="#d97706">0.679</text>
+  <!-- Right Bottom: 50Hz Comb -->
+  <text x="596" y="362" class="title" font-size="13.5">50 Hz コムノイズ成分（上が最良 · 低い順）</text>
+  <text x="1092" y="362" class="mono" font-size="10" font-weight="700" fill="#059669" text-anchor="end">↓ 低いほどクリア</text>
+    <text x="596" y="395" class="sans" font-size="11" font-weight="700" fill="#182030">1. MVC v6 Hybrid (120ms)</text>
+  <rect x="816" y="384" width="190" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="384" width="28.9" height="13" rx="4" fill="#059669"/>
+  <text x="850.9" y="394" class="mono" font-size="10" font-weight="700" fill="#059669">+0.99 dB</text>  <text x="596" y="425" class="sans" font-size="11" font-weight="700" fill="#182030">2. MVC v6 PureOn (140ms)</text>
+  <rect x="816" y="414" width="190" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="414" width="43.8" height="13" rx="4" fill="#2563eb"/>
+  <text x="865.8" y="424" class="mono" font-size="10" font-weight="700" fill="#2563eb">+1.50 dB</text>  <text x="596" y="455" class="sans" font-size="11" font-weight="600" fill="#182030">3. MVC Small (24k, 100ms)</text>
+  <rect x="816" y="444" width="190" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="444" width="55.8" height="13" rx="4" fill="#64748b"/>
+  <text x="877.8" y="454" class="mono" font-size="10" font-weight="700" fill="#64748b">+1.91 dB</text>  <text x="596" y="485" class="sans" font-size="11" font-weight="600" fill="#182030">4. Beatrice v2 (24k, 80ms)</text>
+  <rect x="816" y="474" width="190" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="474" width="76.9" height="13" rx="4" fill="#64748b"/>
+  <text x="898.9" y="484" class="mono" font-size="10" font-weight="700" fill="#64748b">+2.63 dB</text>  <text x="596" y="515" class="sans" font-size="11" font-weight="600" fill="#182030">5. RVC v2 Online (250ms)</text>
+  <rect x="816" y="504" width="190" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="504" width="105.8" height="13" rx="4" fill="#d97706"/>
+  <text x="927.8" y="514" class="mono" font-size="10" font-weight="700" fill="#d97706">+3.62 dB</text>  <text x="596" y="545" class="sans" font-size="11" font-weight="600" fill="#182030">6. RVC v2 Online (120ms)</text>
+  <rect x="816" y="534" width="190" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="534" width="119.0" height="13" rx="4" fill="#dc2626"/>
+  <text x="941.0" y="544" class="mono" font-size="10" font-weight="700" fill="#dc2626">+4.07 dB</text>  <text x="596" y="575" class="sans" font-size="11" font-weight="600" fill="#182030">7. MVC v4.1 Snake (140ms)</text>
+  <rect x="816" y="564" width="190" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="816" y="564" width="173.0" height="13" rx="4" fill="#dc2626"/>
+  <text x="995.0" y="574" class="mono" font-size="10" font-weight="700" fill="#dc2626">+5.92 dB</text>
+  <text x="596" y="608" class="mono" font-size="9.5" fill="#64748b">※ Comb50: チャンク境界 50 Hz 周期ピーク強度 (dB)。MVC v6 ContPhase で最小。</text>
 
-  <text x="614" y="333" class="sans" font-size="11" fill="#182030">3. RVC v2 Online (120ms)</text>
-  <rect x="826" y="322" width="140" height="14" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="322" width="95" height="14" rx="4" fill="#dc2626"/>
-  <text x="927" y="333" class="mono" font-size="10.5" font-weight="700" fill="#dc2626">0.669</text>
-
-  <!-- Right Bottom Card: 50 Hz Comb Artifact strictly ascending -->
-  <rect x="596" y="360" width="492" height="286" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
-  <text x="614" y="384" class="title" font-size="13.5">50 Hz コムノイズ成分（上が最良 · 低い順）</text>
-  <rect x="942" y="369" width="132" height="22" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
-  <text x="1008" y="384" class="mono" font-size="10.5" font-weight="700" fill="#059669" text-anchor="middle">↓ 低いほどクリア</text>
-    <text x="614" y="417" class="sans" font-size="11" font-weight="700" fill="#182030">1. MVC v6 Hybrid (120ms)</text>
-  <rect x="826" y="406" width="180" height="13" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="406" width="27.4" height="13" rx="4" fill="#059669"/>
-  <text x="859.4" y="416" class="mono" font-size="10" font-weight="700" fill="#059669">+0.99 dB</text>  <text x="614" y="447" class="sans" font-size="11" font-weight="700" fill="#182030">2. MVC v6 PureOn (140ms)</text>
-  <rect x="826" y="436" width="180" height="13" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="436" width="41.5" height="13" rx="4" fill="#2563eb"/>
-  <text x="873.5" y="446" class="mono" font-size="10" font-weight="700" fill="#2563eb">+1.50 dB</text>  <text x="614" y="477" class="sans" font-size="11" font-weight="600" fill="#182030">3. MVC Small (24k, 100ms)</text>
-  <rect x="826" y="466" width="180" height="13" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="466" width="52.9" height="13" rx="4" fill="#64748b"/>
-  <text x="884.9" y="476" class="mono" font-size="10" font-weight="700" fill="#64748b">+1.91 dB</text>  <text x="614" y="507" class="sans" font-size="11" font-weight="600" fill="#182030">4. Beatrice v2 (24k, 80ms)</text>
-  <rect x="826" y="496" width="180" height="13" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="496" width="72.8" height="13" rx="4" fill="#64748b"/>
-  <text x="904.8" y="506" class="mono" font-size="10" font-weight="700" fill="#64748b">+2.63 dB</text>  <text x="614" y="537" class="sans" font-size="11" font-weight="600" fill="#182030">5. RVC v2 Online (250ms)</text>
-  <rect x="826" y="526" width="180" height="13" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="526" width="100.2" height="13" rx="4" fill="#d97706"/>
-  <text x="932.2" y="536" class="mono" font-size="10" font-weight="700" fill="#d97706">+3.62 dB</text>  <text x="614" y="567" class="sans" font-size="11" font-weight="600" fill="#182030">6. RVC v2 Online (120ms)</text>
-  <rect x="826" y="556" width="180" height="13" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="556" width="112.7" height="13" rx="4" fill="#dc2626"/>
-  <text x="944.7" y="566" class="mono" font-size="10" font-weight="700" fill="#dc2626">+4.07 dB</text>  <text x="614" y="597" class="sans" font-size="11" font-weight="600" fill="#182030">7. MVC v4.1 Snake (140ms)</text>
-  <rect x="826" y="586" width="180" height="13" rx="4" fill="#e2e8f0"/>
-  <rect x="826" y="586" width="163.9" height="13" rx="4" fill="#dc2626"/>
-  <text x="995.9" y="596" class="mono" font-size="10" font-weight="700" fill="#dc2626">+5.92 dB</text>
-  <text x="614" y="628" class="mono" font-size="9.5" fill="#64748b">※ Comb50: チャンク境界 50 Hz 周期ピーク強度 (dB)。MVC v6 ContPhase で最小。</text>
-
-  <!-- Footer -->
-  <text x="32" y="670" class="mono" font-size="10.5" fill="#64748b">全指標: Common Voice JA 8発話平均 · UTMOS (16k評価) / WavLM-Base+ Sim / HuBERT-L9 Lag-Aligned Cos / STFT Comb50</text>
+  <line x1="28" y1="628" x2="1092" y2="628" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="28" y="646" class="mono" font-size="10" fill="#64748b">全指標: Common Voice JA 8発話平均 · UTMOS (16k評価) / WavLM-Base+ Sim / HuBERT-L9 Lag-Aligned Cos / STFT Comb50</text>
 </svg>

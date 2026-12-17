@@ -1,0 +1,47 @@
+# mvc-mlx
+
+> Apple Silicon Pure Swift (`mlx-swift`) 48 kHz real-time & offline voice conversion app (`MVCStudio`) and inference / on-device LoRA training library (`MVCInference`). Zero Python required for end users.
+
+## Start Here
+
+- [README.md](README.md): End-user overview, DMG install guide, conversion speed benchmarks, and visual feature summaries.
+- [AGENTS.md](AGENTS.md): Architecture map, hard engineering invariants, build/test commands, and extension points for AI coding agents and contributors.
+- [docs/README.md](docs/README.md): Detailed technical specifications, objective benchmarks (Online / Offline / oQ4e), numerical parity tables, and PyTorch base-model pretraining guide.
+- [models.json](models.json): Remote Hugging Face `.safetensors` catalog consumed by `MVCStudio`.
+
+## Pure Swift Inference & On-Device LoRA (`app/Packages/MVCInference/`)
+
+- [Package.swift](app/Packages/MVCInference/Package.swift): Swift Package manifest (`mlx-swift 0.31.3`, macOS 14+).
+- [CausalLogMelMLX.swift](app/Packages/MVCInference/Sources/MVCInference/CausalLogMelMLX.swift): Shared 128-bin trailing log-mel frontend (16 kHz, hop 160 = 10 ms, 0 ms lookahead).
+- [RMVPEStudentMLX.swift](app/Packages/MVCInference/Sources/MVCInference/RMVPEStudentMLX.swift): 3.16M causal ConvNeXt pitch & voicing student (20 ms lookahead, compiled MLX graph).
+- [ContentStudentMLX.swift](app/Packages/MVCInference/Sources/MVCInference/ContentStudentMLX.swift): 10.4M causal Transformer content encoder (conv2d mel stem + 60-frame KV cache + SDPA, compiled MLX graph).
+- [OnlinePitchTracker.swift](app/Packages/MVCInference/Sources/MVCInference/OnlinePitchTracker.swift): Strictly causal P2 pitch tracker with moving median & live semitone shift.
+- [MVCV6Vits48MLX.swift](app/Packages/MVCInference/Sources/MVCInference/MVCV6Vits48MLX.swift): 48 kHz VITS Flow + 512ch NSF-HiFiGAN synthesizer with float64 `ContPhase` streaming, zero-copy `< 1 ms` voice switching, and on-the-fly LoRA adapter merging.
+- [MVCEngine.swift](app/Packages/MVCInference/Sources/MVCInference/MVCEngine.swift): Thread-safe serial-queue unified streaming & offline 48 kHz engine with clickless RMS noise gate.
+- [MVCLoRATrainer.swift](app/Packages/MVCInference/Sources/MVCInference/MVCLoRATrainer.swift): Pure Swift Apple Silicon GPU LoRA speaker trainer (4-resolution Real-DFT STFT + waveform L1 + AdamW + `.safetensors` merge/adapter export).
+- [MVCInferenceParityTests.swift](app/Packages/MVCInference/Tests/MVCInferenceTests/MVCInferenceParityTests.swift): End-to-end numerical parity, M1 Ultra latency benchmark, and on-device LoRA training tests.
+
+## Native macOS SwiftUI App (`app/Sources/MVCStudio/`)
+
+- [MVCStudioApp.swift](app/Sources/MVCStudio/MVCStudioApp.swift): App entry point and macOS Settings scene (`⌘,`).
+- [StudioViewModel.swift](app/Sources/MVCStudio/StudioViewModel.swift): `@MainActor` coordinator for `MVCEngine`, `LiveAudioEngine`, `VoiceProfileStore`, `ModelDownloadManager`, and `MVCLoRATrainer`.
+- [TopView.swift](app/Sources/MVCStudio/TopView.swift): Flat shadcn/ui Zinc main screen (Zero Box-in-Box) with live waveform, metrics, voice cards, and quick DSP controls.
+- [SettingsView.swift](app/Sources/MVCStudio/SettingsView.swift): Audio I/O, Pure Swift MLX Engine status, and voice profile management.
+- [Dialogs.swift](app/Sources/MVCStudio/Dialogs.swift): Sheets for Add/Edit Voice (custom label & PNG/SF Symbol icon), File Convert, Diagnostics, Base Models HF Downloader, and On-Device LoRA Training.
+- [LiveAudioEngine.swift](app/Sources/MVCStudio/LiveAudioEngine.swift): In-process CoreAudio `AVAudioEngine` microphone capture, resampling, and 48 kHz playback.
+- [ModelDownloader.swift](app/Sources/MVCStudio/ModelDownloader.swift): Remote `models.json` sync + Hugging Face `.safetensors` downloader with progress, cancel, and SHA-256 verification.
+- [Models.swift](app/Sources/MVCStudio/Models.swift): Voice profile persistence (`Application Support/MVCStudio/`) and 160x160 custom PNG icon importer.
+
+## Developer Base-Model Training & Export (`training/`)
+
+- [training/scripts/export_safetensors.py](training/scripts/export_safetensors.py): Pre-folds weight-norm, speaker embeddings, flow flips, and polyphase ConvTranspose into flat `.safetensors` bundles for Swift.
+- [training/scripts/train_mvc_content_student.py](training/scripts/train_mvc_content_student.py): Causal ContentStudent-v3 distillation trainer (PyTorch).
+- [training/scripts/train_mvc_rmvpe_student.py](training/scripts/train_mvc_rmvpe_student.py): Causal RMVPEStudent pitch distillation trainer (PyTorch).
+- [training/scripts/train_mvc_v6_vits48.py](training/scripts/train_mvc_v6_vits48.py): MVC v6 48 kHz VITS Flow + NSF-HiFiGAN adaptation trainer (PyTorch).
+- [training/neon_vc/mvc_oq4e_mlx.py](training/neon_vc/mvc_oq4e_mlx.py): `oQ4e` activation-weighted imatrix + LSQ mixed-precision (4/6/8-bit) quantization engine.
+- [training/scripts/generate_diagrams.py](training/scripts/generate_diagrams.py): Generates all 16 light/dark Zero Box-in-Box SVGs in `assets/`.
+
+## CI & Release (`.github/workflows/`)
+
+- [ci.yml](.github/workflows/ci.yml): Lint, SVG/manifest/weight guards, Ubuntu PyTorch tests, and Apple Silicon `macos-15` `xcodebuild` build & tests.
+- [release.yml](.github/workflows/release.yml): Automated Apple Silicon `MVCStudio-*-arm64.dmg` packaging and GitHub Release publishing.

@@ -3,10 +3,9 @@ requires = ["hatchling>=1.24"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mvc-mlx"
+name = "mvc-mlx-training"
 version = "0.6.0"
-description = "Apple Silicon MLX 48 kHz real-time & offline voice conversion with causal distilled frontends, VITS Flow + 512ch NSF-HiFiGAN (ContPhase), oQ4e quantization, and native SwiftUI macOS Studio app."
-readme = "README.md"
+description = "Base model pretraining, causal frontend distillation, oQ4e quantization, and .safetensors export toolkit for MVC-MLX."
 license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [
@@ -52,9 +51,6 @@ dev = [
   "ruff>=0.6",
   "soundfile>=0.12",
 ]
-
-[project.scripts]
-mvc-mlx-server = "neon_vc.mvc_server:main"
 
 [project.urls]
 Homepage = "https://github.com/tkgstrator/mvc-mlx"

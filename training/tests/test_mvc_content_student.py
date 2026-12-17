@@ -250,6 +250,6 @@ def test_v3_conv2d_stem_zero_leakage_and_streaming_parity(tmp_path):
 
 # 5 -------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("rel", ["neon_vc/mvc_content_student.py", "scripts/train_mvc_content_student.py",
-                                 "scripts/sweep_mvc_streaming.py"])
+                                 "scripts/export_safetensors.py"])
 def test_py_compile(rel, tmp_path):
     py_compile.compile(str(ROOT / rel), cfile=str(tmp_path / "x.pyc"), doraise=True)

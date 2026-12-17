@@ -23,7 +23,8 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Check Python syntax & Ruff lint
+      - name: Check Python syntax & Ruff lint (training/)
+        working-directory: training
         run: |
           uvx ruff check neon_vc scripts tests
           python3 -m py_compile neon_vc/*.py scripts/*.py tests/*.py
@@ -61,8 +62,8 @@ jobs:
           print(f"OK: {len(files)} tracked files checked, 0 forbidden weight/audio artifacts.")
           PY
 
-  test-pytorch:
-    name: PyTorch Unit Tests (Ubuntu)
+  test-training-pytorch:
+    name: Training Unit Tests (Ubuntu)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -76,13 +77,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Run causal frontend & vocoder PyTorch tests
+      - name: Run causal frontend PyTorch tests
+        working-directory: training
         run: |
           uv run --no-project --with torch --with torchaudio --with numpy --with pytest \
-            pytest tests/test_mvc_content_student.py tests/test_mvc_rmvpe_student.py tests/test_mvc_nsfhifi48.py -v
+            pytest tests/test_mvc_content_student.py tests/test_mvc_rmvpe_student.py -v
 
-  test-mlx-apple-silicon:
-    name: MLX GPU & Streaming Tests (Apple Silicon)
+  test-apple-silicon-swift:
+    name: Pure Swift MLX & MVCStudio Tests (Apple Silicon)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -92,12 +94,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run MLX unit tests (VITS48, oQ4e, streaming pitch/config)
+      - name: Run MLX reference & oQ4e quantization tests (training/)
+        working-directory: training
         run: |
           uv run --no-project --with mlx --with torch --with numpy --with soundfile --with pytest \
-            pytest tests/test_mvc_v6_vits48_mlx.py tests/test_mvc_oq4e_mlx.py tests/test_mvc_streaming_mlx.py -v
+            pytest tests/test_mvc_v6_vits48_mlx.py tests/test_mvc_oq4e_mlx.py -v
 
-      - name: Build and test Pure Swift MLX inference package (MVCInference)
+      - name: Build and test Pure Swift MLX inference & LoRA package (MVCInference)
         working-directory: app/Packages/MVCInference
         run: |
           xcodebuild test -scheme MVCInference -destination "platform=macOS,arch=arm64" CODE_SIGNING_ALLOWED=NO
@@ -107,6 +110,3 @@ jobs:
         run: |
           xcodebuild -project MVCStudio.xcodeproj -scheme MVCStudio -configuration Release -destination "platform=macOS,arch=arm64" CODE_SIGNING_ALLOWED=NO build
           xcodebuild -project MVCStudio.xcodeproj -scheme MVCStudio -destination "platform=macOS,arch=arm64" CODE_SIGNING_ALLOWED=NO test
-
-      - name: Verify package wheel build
-        run: uv build

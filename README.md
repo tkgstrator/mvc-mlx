@@ -95,7 +95,8 @@
 
 ## 詳細ドキュメント
 
-- **技術仕様・アーキテクチャ詳細・既存手法（RVC / Beatrice）との詳細比較表・開発者向けベースモデル学習手順**: [**`docs/README.md`**](docs/README.md)
+- **技術仕様・詳細ベンチマーク・ベースモデル学習手順**: [**`docs/README.md`**](docs/README.md)
+- **コントリビュータ & AI エージェント向けガイド**: [**`AGENTS.md`**](AGENTS.md) / [**`llms.txt`**](llms.txt)
 
 ## License
 

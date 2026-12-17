@@ -216,54 +216,7 @@ def test_decode_local_cents_is_differentiable():
 
 
 # 6 -------------------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("rel", ["scripts/sweep_mvc_streaming.py", "scripts/train_mvc_rmvpe_student.py",
+@pytest.mark.parametrize("rel", ["scripts/train_mvc_rmvpe_student.py", "scripts/train_mvc_v6_vits48.py",
                                  "neon_vc/mvc_rmvpe_student.py"])
 def test_py_compile(rel, tmp_path):
     py_compile.compile(str(ROOT / rel), cfile=str(tmp_path / "x.pyc"), doraise=True)
-
-
-@pytest.fixture(scope="module")
-def sweep():
-    return _load(ROOT / "scripts" / "sweep_mvc_streaming.py", "sweep_mvc_streaming_under_test")
-
-
-def _contour(T=400, seed=0):
-    rng = np.random.default_rng(seed)
-    hz = 110.0 * 2.0 ** (np.cumsum(rng.normal(0, 0.01, T)))
-    uv = np.ones(T)
-    uv[60:80] = 0.0
-    uv[200:230] = 0.0
-    conf = np.full(T, 0.8)
-    return hz, uv, conf
-
-
-@pytest.mark.parametrize("policy,lp", [("P4", 0), ("P4", 4), ("P2", 2)])
-def test_online_pitch_policy_never_changes_emitted_frames(sweep, policy, lp):
-    hz, uv, conf = _contour()
-    pol = sweep.OnlinePitchPolicy(policy, 285.0, lookahead_frames=lp)
-    base = pol.run(hz, uv, conf)
-    for t0 in (30, 100, 190, 260):
-        hz2, uv2, conf2 = hz.copy(), uv.copy(), conf.copy()
-        hz2[t0 + lp + 1:] *= 2.0 ** (19.0 / 12.0)        # future pitch jump (+19 st)
-        uv2[t0 + lp + 1:] = 1.0 - uv2[t0 + lp + 1:]
-        conf2[t0 + lp + 1:] = 0.05
-        alt = sweep.OnlinePitchPolicy(policy, 285.0, lookahead_frames=lp).run(hz2, uv2, conf2)
-        for key in ("hz", "shift_st", "target_st"):
-            assert np.array_equal(base[key][:t0 + 1], alt[key][:t0 + 1]), (key, t0)
-    assert pol.max_read_ahead <= lp
-
-
-def test_online_pitch_policy_behaviour(sweep):
-    hz = np.full(300, 100.0)
-    uv = np.ones(300)
-    uv[120:140] = 0.0
-    conf = np.full(300, 0.9)
-    res = sweep.OnlinePitchPolicy("P4", 285.0, lookahead_frames=0).run(hz, uv, conf)
-    assert res["shift_st"].max() <= 14.0 + 1e-9 and res["shift_st"].min() >= -14.0 - 1e-9
-    assert np.allclose(res["target_st"][50:], 14.0)  # 12*log2(285/100)=18.1 -> clipped to +14 (P4)
-    assert np.all(res["shift_st"][120:140] == res["shift_st"][119])  # frozen during unvoiced gap
-    assert np.all(res["hz"][120:140] == res["hz"][119])               # F0 held through the gap (no lookahead)
-    with_la = sweep.OnlinePitchPolicy("P4", 285.0, lookahead_frames=25).run(hz, uv, conf)
-    assert abs(with_la["hz"][130] - res["hz"][130]) < 1e-6  # constant contour: interpolation == hold
-    p2 = sweep.OnlinePitchPolicy("P2", 285.0).run(hz, uv, conf)
-    assert p2["target_st"].max() <= 12.0 + 1e-9

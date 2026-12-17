@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 290" width="1040" height="290">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 276" width="1040" height="276">
   <defs>
     <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
       <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e5e9f2" stroke-width="1"/>
     </pattern>
     <filter id="tileShadow" x="-12%" y="-12%" width="124%" height="130%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(15, 23, 42, 0.06)"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(15, 23, 42, 0.05)"/>
     </filter>
     <marker id="arrAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563eb"/>
@@ -33,56 +33,56 @@
     .mono { font-family: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, ui-monospace, monospace; }
     .sans { font-family: 'Geist', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif; }
   </style>
-  <rect width="1040" height="290" rx="14" fill="#f8f9fc"/>
-  <rect width="1040" height="290" rx="14" fill="url(#grid)"/>
-  <rect x="0.75" y="0.75" width="1038.5" height="288.5" rx="13.5" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="28" y="30" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed" letter-spacing="0.08em">04 // oQ4e MIXED-PRECISION QUANTIZATION (IMATRIX + LSQ)</text>
-  <rect x="816" y="16" width="196" height="24" rx="6" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1"/>
-  <text x="914" y="32" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed" text-anchor="middle">量子化誤差 -64%〜-72%</text>
-  <text x="28" y="54" class="title" font-size="18.5">高精度混合量子化 oQ4e — 一般的な量子化と違い精度を落とさず 4.5–5.4× 圧縮＆高速化</text>
-  <line x1="28" y1="68" x2="1012" y2="68" stroke="#cbd5e1" stroke-width="1"/>
-  <!-- Left Panel: Accuracy vs Naive Q4 (3 metrics) -->
-  <rect x="28" y="84" width="600" height="176" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect width="1040" height="276" rx="12" fill="#f8f9fc"/>
+  <rect width="1040" height="276" rx="12" fill="url(#grid)"/>
+  <text x="28" y="32" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed" letter-spacing="0.08em">04 // oQ4e MIXED-PRECISION QUANTIZATION (IMATRIX + LSQ)</text>
+  <text x="1012" y="32" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed" text-anchor="end">量子化誤差 -64%〜-72%</text>
+  <text x="28" y="57" class="title" font-size="19">高精度混合量子化 oQ4e — 精度を落とさず 4.5–5.4× 圧縮＆高速化</text>
+  <line x1="28" y1="72" x2="1012" y2="72" stroke="#cbd5e1" stroke-width="1"/>
 
-  <text x="44" y="107" class="sans" font-size="11" font-weight="700" fill="#334155">Vocoder 波形忠実度 SNR vs FP32（↑ 高いほど無劣化）</text>
-  <text x="44" y="126" class="mono" font-size="10" font-weight="700" fill="#7c3aed">oQ4e (18.5MB)</text>
-  <rect x="164" y="116" width="230" height="12" rx="3" fill="#e2e8f0"/>
-  <rect x="164" y="116" width="204" height="12" rx="3" fill="#7c3aed"/>
-  <text x="376" y="126" class="mono" font-size="10" font-weight="700" fill="#7c3aed">35.43 dB (+10.1 dB!)</text>
-  <text x="44" y="143" class="mono" font-size="10" fill="#64748b">一般 Naive Q4</text>
-  <rect x="164" y="133" width="230" height="12" rx="3" fill="#e2e8f0"/>
-  <rect x="164" y="133" width="146" height="12" rx="3" fill="#d97706"/>
-  <text x="318" y="143" class="mono" font-size="10" font-weight="700" fill="#d97706">25.38 dB</text>
+  <!-- Single vertical hairline divider (ZERO box containers) -->
+  <line x1="636" y1="88" x2="636" y2="238" stroke="#cbd5e1" stroke-width="1"/>
 
-  <line x1="44" y1="156" x2="612" y2="156" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="44" y="175" class="sans" font-size="11" font-weight="700" fill="#334155">RMVPE ピッチ誤差（↓ 低いほど高精度）&amp; Content Cosine</text>
-  <text x="44" y="194" class="mono" font-size="10" font-weight="700" fill="#7c3aed">oQ4e (2.8MB)</text>
-  <rect x="164" y="184" width="230" height="12" rx="3" fill="#e2e8f0"/>
-  <rect x="164" y="184" width="56" height="12" rx="3" fill="#7c3aed"/>
-  <text x="228" y="194" class="mono" font-size="10" font-weight="700" fill="#7c3aed">1.22 cents (-72% 誤差) · cos 0.9990</text>
-  <text x="44" y="212" class="mono" font-size="10" fill="#64748b">一般 Naive Q4</text>
-  <rect x="164" y="202" width="230" height="12" rx="3" fill="#e2e8f0"/>
-  <rect x="164" y="202" width="198" height="12" rx="3" fill="#d97706"/>
-  <text x="370" y="212" class="mono" font-size="10" font-weight="700" fill="#d97706">4.29 cents · cos 0.9972</text>
+  <!-- Left Column: Accuracy vs Naive Q4 -->
+  <text x="28" y="102" class="sans" font-size="11.5" font-weight="700" fill="#334155">Vocoder 波形忠実度 SNR vs FP32（↑ 高いほど無劣化）</text>
+  <text x="28" y="123" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed">oQ4e (18.5MB)</text>
+  <rect x="152" y="112" width="234" height="13" rx="3" fill="#e2e8f0"/>
+  <rect x="152" y="112" width="208" height="13" rx="3" fill="#7c3aed"/>
+  <text x="368" y="123" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed">35.43 dB (+10.1 dB!)</text>
 
-  <text x="44" y="246" class="mono" font-size="9.5" fill="#64748b">※ imatrix 重要度重み + LSQ 最小二乗再適合 + 感度別 4/6/8-bit 割当（MLX QMM 完全互換）</text>
+  <text x="28" y="144" class="mono" font-size="10.5" fill="#64748b">一般 Naive Q4</text>
+  <rect x="152" y="133" width="234" height="13" rx="3" fill="#e2e8f0"/>
+  <rect x="152" y="133" width="149" height="13" rx="3" fill="#d97706"/>
+  <text x="309" y="144" class="mono" font-size="10.5" font-weight="700" fill="#d97706">25.38 dB</text>
 
-  <!-- Right Panel: Quantized Speedup -->
-  <rect x="644" y="84" width="368" height="176" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.2"/>
-  <text x="660" y="108" class="sans" font-size="11.5" font-weight="700" fill="#334155">量子化による推論高速化（M1 Ultra）</text>
+  <line x1="28" y1="162" x2="612" y2="162" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="28" y="182" class="sans" font-size="11.5" font-weight="700" fill="#334155">RMVPE ピッチ誤差（↓ 低いほど高精度）&amp; Content Cosine</text>
+  <text x="28" y="203" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed">oQ4e (2.8MB)</text>
+  <rect x="152" y="192" width="234" height="13" rx="3" fill="#e2e8f0"/>
+  <rect x="152" y="192" width="56" height="13" rx="3" fill="#7c3aed"/>
+  <text x="216" y="203" class="mono" font-size="10.5" font-weight="700" fill="#7c3aed">1.22 cents (-72% 誤差) · cos 0.9990</text>
 
-  <text x="660" y="134" class="mono" font-size="10.5" font-weight="700" fill="#059669">oQ4e (7.7 MB)</text>
-  <rect x="660" y="142" width="240" height="14" rx="3" fill="#e2e8f0"/>
-  <rect x="660" y="142" width="188" height="14" rx="3" fill="#059669"/>
-  <text x="856" y="153" class="mono" font-size="10.5" font-weight="700" fill="#059669">2.64 ms (-15%)</text>
+  <text x="28" y="224" class="mono" font-size="10.5" fill="#64748b">一般 Naive Q4</text>
+  <rect x="152" y="213" width="234" height="13" rx="3" fill="#e2e8f0"/>
+  <rect x="152" y="213" width="198" height="13" rx="3" fill="#d97706"/>
+  <text x="358" y="224" class="mono" font-size="10.5" font-weight="700" fill="#d97706">4.29 cents · cos 0.9972</text>
 
-  <text x="660" y="177" class="mono" font-size="10.5" fill="#64748b">FP16 基準 (20.9 MB)</text>
-  <rect x="660" y="185" width="240" height="14" rx="3" fill="#e2e8f0"/>
-  <rect x="660" y="185" width="220" height="14" rx="3" fill="#64748b"/>
-  <text x="888" y="196" class="mono" font-size="10.5" font-weight="700" fill="#64748b">3.09 ms</text>
+  <!-- Right Column: Quantized Speedup -->
+  <text x="660" y="102" class="sans" font-size="11.5" font-weight="700" fill="#334155">量子化による推論高速化（ContentStudent 20ms）</text>
 
-  <rect x="660" y="214" width="336" height="34" rx="7" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
-  <text x="828" y="235" class="mono" font-size="10.5" font-weight="700" fill="#059669" text-anchor="middle">メモリ帯域 1/5 削減 → 精度維持のまま高速化</text>
+  <text x="660" y="128" class="mono" font-size="10.5" font-weight="700" fill="#059669">oQ4e (7.7 MB · 5.4× 圧縮)</text>
+  <rect x="660" y="137" width="236" height="14" rx="3" fill="#e2e8f0"/>
+  <rect x="660" y="137" width="186" height="14" rx="3" fill="#059669"/>
+  <text x="854" y="148" class="mono" font-size="10.5" font-weight="700" fill="#059669">2.64 ms (-15%)</text>
 
-  <text x="28" y="278" class="mono" font-size="10" fill="#64748b">Apple M1 Ultra 実測（500 iters · held-out Common Voice JA）· 保護対象層は自動で FP16/FP32 維持</text>
+  <text x="660" y="174" class="mono" font-size="10.5" fill="#64748b">FP16 基準 (20.9 MB)</text>
+  <rect x="660" y="183" width="236" height="14" rx="3" fill="#e2e8f0"/>
+  <rect x="660" y="183" width="218" height="14" rx="3" fill="#64748b"/>
+  <text x="886" y="194" class="mono" font-size="10.5" font-weight="700" fill="#64748b">3.09 ms</text>
+
+  <rect x="660" y="212" width="3" height="24" rx="1.5" fill="#059669"/>
+  <text x="672" y="228" class="mono" font-size="10.5" font-weight="700" fill="#059669">メモリ帯域 1/5 削減 → 精度維持のまま高速化</text>
+
+  <line x1="28" y1="248" x2="1012" y2="248" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="28" y="266" class="mono" font-size="10" fill="#64748b">Apple M1 Ultra 実測（imatrix + LSQ + 感度別 4/6/8-bit 割当 · MLX QMM 完全互換 · 保護対象層は自動で FP16/FP32 維持）</text>
 </svg>

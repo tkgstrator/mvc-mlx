@@ -118,6 +118,8 @@
 > エンドユーザーの推論・アプリ利用・話者 LoRA 学習には Python は不要です。以下は GPU クラスタでベースモデルや因果フロントエンドを事前学習するための手順です。
 
 ```bash
+cd training
+
 # 1. Causal ContentStudent-v3 / RMVPEStudent 蒸留 (PyTorch / DDP)
 python scripts/train_mvc_content_student.py --help
 python scripts/train_mvc_rmvpe_student.py --help
@@ -139,14 +141,21 @@ python scripts/export_safetensors.py \
 
 ```text
 mvc-mlx/
+├── README.md                  # エンドユーザー向け（DMG 導入・変換速度・4特長図）
+├── AGENTS.md                  # AI コーディングエージェント & コントリビュータ向け設計ガイド
+├── llms.txt                   # LLM コンテキスト用ファイルインデックス
+├── models.json                # リモート配信モデルカタログ（アプリ内 HF ダウンローダが自動同期）
 ├── app/
-│   ├── MVCStudio.xcodeproj     # ネイティブ macOS SwiftUI アプリ（Pure Swift / Zero Python）
-│   ├── Sources/MVCStudio/      # TopView / SettingsView / Dialogs (LoRA学習・HF取得) / CoreAudio
-│   └── Packages/MVCInference/  # 100% Pure Swift mlx-swift 推論 & LoRA 学習パッケージ
-├── assets/                     # ライト/ダーク両対応アーキテクチャ & 速度・品質ベンチマーク SVG
-├── docs/README.md              # 本技術仕様・詳細ベンチマーク・ベースモデル学習ガイド
-├── models.json                 # リモート配信モデルカタログ（アプリ内 HF ダウンローダが自動同期）
-├── neon_vc/                    # PyTorch ベース学習・蒸留モデル定義
-├── scripts/                    # ベースモデル学習・.safetensors 書出し・SVG 図生成
-└── .github/workflows/          # CI / Release
+│   ├── MVCStudio.xcodeproj    # ネイティブ macOS SwiftUI アプリ（Pure Swift / Zero Python）
+│   ├── Sources/MVCStudio/     # TopView / SettingsView / Dialogs (LoRA学習・HF取得) / CoreAudio
+│   ├── Tests/MVCStudioTests/  # アプリ単体テスト
+│   └── Packages/MVCInference/ # 100% Pure Swift mlx-swift 推論 & On-Device LoRA 学習パッケージ
+├── assets/                    # ライト/ダーク両対応 SVG（16 枚・Zero Box-in-Box）
+├── docs/README.md             # 本技術仕様・詳細ベンチマーク・ベースモデル学習ガイド
+├── training/                  # ベースモデル事前学習・蒸留・量子化・.safetensors 書出し（開発者向け）
+│   ├── pyproject.toml
+│   ├── neon_vc/               # 因果フロントエンド・MVC v6 参照・oQ4e 量子化
+│   ├── scripts/               # 学習・蒸留・.safetensors 書出し・SVG 図生成
+│   └── tests/                 # PyTorch / MLX 検証テスト
+└── .github/workflows/         # CI & Apple Silicon DMG 自動リリース
 ```
