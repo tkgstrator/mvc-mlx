@@ -6,7 +6,6 @@ import SwiftUI
 enum ActiveSheet: Identifiable {
     case addModel
     case editModel(VoiceModelProfile)
-    case diagnostics
     case baseModels
     case trainLoRA
 
@@ -14,7 +13,6 @@ enum ActiveSheet: Identifiable {
         switch self {
         case .addModel: return "addModel"
         case .editModel(let p): return "editModel-\(p.id.uuidString)"
-        case .diagnostics: return "diagnostics"
         case .baseModels: return "baseModels"
         case .trainLoRA: return "trainLoRA"
         }
@@ -29,6 +27,7 @@ enum RootRoute: String, CaseIterable, Identifiable {
 }
 
 public struct FileConversionResult: Sendable {
+    public let samples: [Float]
     public let wavData: Data
     public let computeMs: Double
     public let rtf: Double
@@ -57,12 +56,20 @@ final class StudioViewModel: ObservableObject {
     @Published var targetHz: Double = 285.0
     @Published var noiseGateDb: Double = -60.0
 
-    // File conversion state
+    // File & Batch conversion state
     @Published var convertMode: MVCConvertMode = .offline
+    @Published var exportFormat: AudioExportFormat = .wav24
     @Published var selectedFileURL: URL?
     @Published var convertedResult: FileConversionResult?
+    @Published var batchInputFolderURL: URL?
+    @Published var batchOutputFolderURL: URL?
+    @Published var batchDiscoveredFiles: [URL] = []
+    @Published var batchCompletedCount: Int = 0
+    @Published var batchTotalCount: Int = 0
+    @Published var batchCurrentFile: String = ""
     @Published var isConverting = false
     @Published var statusNote = "Ready"
+    private var batchTask: Task<Void, Never>?
 
     // Diagnostics & in-process logs (zero Python server)
     @Published var logLines: [String] = []
@@ -332,21 +339,76 @@ final class StudioViewModel: ObservableObject {
         }
     }
 
+    var isBatchMode: Bool { batchInputFolderURL != nil }
+
+    func setConvertInputURL(_ url: URL) {
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+            selectedFileURL = nil
+            convertedResult = nil
+            batchInputFolderURL = url
+            let parent = url.deletingLastPathComponent()
+            batchOutputFolderURL = parent.appendingPathComponent("\(url.lastPathComponent)_converted", isDirectory: true)
+            let files = LiveAudioEngine.discoverAudioFiles(in: url)
+            batchDiscoveredFiles = files
+            batchCompletedCount = 0
+            batchTotalCount = files.count
+            batchCurrentFile = ""
+            statusNote = "\(files.count) ファイル"
+        } else {
+            batchInputFolderURL = nil
+            batchOutputFolderURL = nil
+            batchDiscoveredFiles = []
+            batchCompletedCount = 0
+            batchTotalCount = 0
+            batchCurrentFile = ""
+            selectedFileURL = url
+            convertedResult = nil
+            statusNote = url.lastPathComponent
+        }
+    }
+
     func pickAudioFile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         if panel.runModal() == .OK, let url = panel.url {
-            selectedFileURL = url
-            convertedResult = nil
-            statusNote = "Loaded \(url.lastPathComponent)"
+            setConvertInputURL(url)
+        }
+    }
+
+    func pickBatchFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            setConvertInputURL(url)
+        }
+    }
+
+    func pickBatchOutputFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            batchOutputFolderURL = url
         }
     }
 
     func convertSelectedFile() {
-        guard let url = selectedFileURL, isEngineLoaded else { return }
+        guard isEngineLoaded, !isConverting else { return }
+        if isBatchMode {
+            startBatchConversion()
+            return
+        }
+        guard let url = selectedFileURL else { return }
         isConverting = true
-        statusNote = "Converting on Apple Silicon MLX (\(convertMode.label))..."
+        statusNote = "変換中…"
         let mode = convertMode
         let eng = engine
 
@@ -357,6 +419,7 @@ final class StudioViewModel: ObservableObject {
                 let (out48k, computeMs) = eng.convertUtterance(pcm16k, mode: mode)
                 let wavData = LiveAudioEngine.encodeWavPcm16(out48k, sampleRate: MVCConstants.outSR)
                 let res = FileConversionResult(
+                    samples: out48k,
                     wavData: wavData,
                     computeMs: computeMs,
                     rtf: computeMs / durMs,
@@ -365,17 +428,102 @@ final class StudioViewModel: ObservableObject {
                 await MainActor.run { [weak self] in
                     self?.isConverting = false
                     self?.convertedResult = res
-                    self?.statusNote = String(format: "%.1f ms · RTF %.3fx · 48 kHz", res.computeMs, res.rtf)
-                    self?.appendLog("Converted \(url.lastPathComponent) [\(mode.rawValue)] in \(String(format: "%.1f", res.computeMs)) ms (RTF \(String(format: "%.3f", res.rtf))x)")
+                    self?.statusNote = String(format: "%.0f ms · %.1f× RT", res.computeMs, res.rtf > 0 ? 1.0 / res.rtf : 0)
+                    self?.appendLog("Converted \(url.lastPathComponent) [\(mode.rawValue)] in \(String(format: "%.1f", res.computeMs)) ms")
                 }
             } catch {
                 await MainActor.run { [weak self] in
                     self?.isConverting = false
-                    self?.statusNote = "Convert failed: \(error.localizedDescription)"
+                    self?.statusNote = "エラー: \(error.localizedDescription)"
                     self?.appendLog("Convert error: \(error.localizedDescription)")
                 }
             }
         }
+    }
+
+    func startBatchConversion() {
+        guard let inFolder = batchInputFolderURL,
+              let outFolder = batchOutputFolderURL,
+              !batchDiscoveredFiles.isEmpty,
+              isEngineLoaded,
+              !isConverting else { return }
+        let files = batchDiscoveredFiles
+        let mode = convertMode
+        let format = exportFormat
+        let eng = engine
+
+        isConverting = true
+        batchCompletedCount = 0
+        batchTotalCount = files.count
+        batchCurrentFile = files[0].lastPathComponent
+        statusNote = "0 / \(files.count)"
+
+        batchTask = Task.detached(priority: .userInitiated) {
+            var succeeded = 0
+            var failed = 0
+            let inRoot = inFolder.standardizedFileURL.path
+            do {
+                try FileManager.default.createDirectory(at: outFolder, withIntermediateDirectories: true)
+            } catch {
+                await MainActor.run { [weak self] in
+                    self?.isConverting = false
+                    self?.statusNote = "出力先エラー: \(error.localizedDescription)"
+                }
+                return
+            }
+
+            for (idx, src) in files.enumerated() {
+                if Task.isCancelled { break }
+                let relPath: String
+                let srcPath = src.standardizedFileURL.path
+                if srcPath.hasPrefix(inRoot + "/") {
+                    relPath = String(srcPath.dropFirst(inRoot.count + 1))
+                } else {
+                    relPath = src.lastPathComponent
+                }
+                let dst = outFolder
+                    .appendingPathComponent(relPath)
+                    .deletingPathExtension()
+                    .appendingPathExtension(format.fileExtension)
+
+                await MainActor.run { [weak self] in
+                    self?.batchCurrentFile = relPath
+                    self?.statusNote = "\(idx) / \(files.count) · \(src.lastPathComponent)"
+                }
+                do {
+                    let pcm16k = try LiveAudioEngine.loadAs16kMonoPCM(url: src)
+                    let (out48k, _) = eng.convertUtterance(pcm16k, mode: mode)
+                    try LiveAudioEngine.writeAudioFile(out48k, sampleRate: MVCConstants.outSR, format: format, to: dst)
+                    succeeded += 1
+                } catch {
+                    failed += 1
+                    await MainActor.run { [weak self] in
+                        self?.appendLog("Batch error (\(src.lastPathComponent)): \(error.localizedDescription)")
+                    }
+                }
+                await MainActor.run { [weak self] in
+                    self?.batchCompletedCount = idx + 1
+                }
+            }
+
+            let cancelled = Task.isCancelled
+            await MainActor.run { [weak self] in
+                self?.isConverting = false
+                self?.batchTask = nil
+                if cancelled {
+                    self?.statusNote = "中止 (\(succeeded) / \(files.count))"
+                } else if failed > 0 {
+                    self?.statusNote = "完了: \(succeeded) 成功 / \(failed) 失敗"
+                } else {
+                    self?.statusNote = "完了: \(succeeded) ファイル (\(format.label))"
+                }
+                self?.appendLog("Batch finished: \(succeeded)/\(files.count) -> \(outFolder.path) [\(format.label)]")
+            }
+        }
+    }
+
+    func cancelBatchConversion() {
+        batchTask?.cancel()
     }
 
     func pickLoRAFolder() {
@@ -497,18 +645,19 @@ final class StudioViewModel: ObservableObject {
         }
     }
 
-    func exportConvertedWav() {
+    func exportConvertedAudio() {
         guard let res = convertedResult else { return }
+        let fmt = exportFormat
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.wav]
+        panel.allowedContentTypes = [fmt.utType]
         let base = selectedFileURL?.deletingPathExtension().lastPathComponent ?? "converted"
-        panel.nameFieldStringValue = "\(base)_mvc_\(convertMode.rawValue)_48k.wav"
+        panel.nameFieldStringValue = "\(base)_converted.\(fmt.fileExtension)"
         if panel.runModal() == .OK, let dst = panel.url {
             do {
-                try res.wavData.write(to: dst)
-                statusNote = "Exported \(dst.lastPathComponent)"
+                try LiveAudioEngine.writeAudioFile(res.samples, sampleRate: res.sampleRate, format: fmt, to: dst)
+                statusNote = "書き出し完了: \(dst.lastPathComponent)"
             } catch {
-                statusNote = "Save error: \(error.localizedDescription)"
+                statusNote = "保存エラー: \(error.localizedDescription)"
             }
         }
     }

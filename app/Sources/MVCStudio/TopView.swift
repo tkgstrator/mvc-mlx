@@ -71,8 +71,6 @@ struct RootShellView: View {
                 AddEditModelSheet(vm: vm, existing: nil)
             case .editModel(let profile):
                 AddEditModelSheet(vm: vm, existing: profile)
-            case .diagnostics:
-                DiagnosticsSheet(vm: vm)
             case .baseModels:
                 BaseModelsSheet(vm: vm, downloader: vm.downloader)
             case .trainLoRA:
@@ -108,16 +106,8 @@ struct RootShellView: View {
 
             Spacer()
 
-            HStack(spacing: 6) {
-                Button("LoRA 学習") { vm.activeSheet = .trainLoRA }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-
-                Button("ベースモデル") { vm.activeSheet = .baseModels }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-
-                Button("診断") { vm.activeSheet = .diagnostics }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-            }
+            Button("LoRA 学習") { vm.activeSheet = .trainLoRA }
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)

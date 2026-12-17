@@ -21,7 +21,10 @@ func mvcSiLU(_ x: MLXArray) -> MLXArray {
 
 @inline(__always)
 func mvcGELU(_ x: MLXArray) -> MLXArray {
-    x * Float(0.5) * (Float(1.0) + MLX.erf(x * Float(0.7071067811865476)))
+    let half = MLXArray(Float(0.5))
+    let one = MLXArray(Float(1.0))
+    let invSqrt2 = MLXArray(Float(0.7071067811865476))
+    return (x * half) * (one + MLX.erf(x * invSqrt2))
 }
 
 @inline(__always)
@@ -133,7 +136,7 @@ public final class RMVPEStudentMLX {
         let num = (w * c).sum(axis: -1)
         let den = maximum(w.sum(axis: -1), MLXArray(Float(1e-8)))
         let cents = num / den
-        var hz = Float(10.0) * MLX.pow(MLXArray(Float(2.0)), cents / Float(1200.0))
+        var hz = MLXArray(Float(10.0)) * MLX.pow(MLXArray(Float(2.0)), cents / MLXArray(Float(1200.0)))
         let uv = (sigmoid(uvl.asType(.float32)) .>= Float(0.5)).asType(.float32)
         hz = clip(which(uv .> Float(0.5), hz, MLXArray(Float(150.0))), min: Float(50.0), max: Float(1100.0))
         return (hz, uv, conf)

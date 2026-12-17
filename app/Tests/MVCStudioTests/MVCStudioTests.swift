@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import MVCInference
 import SwiftUI
 import XCTest
@@ -154,6 +155,25 @@ final class MVCStudioTests: XCTestCase {
         XCTAssertEqual(try ModelDownloadManager.sha256Hex(of: dummy).count, 64)
     }
 
+    func testMultiFormatAudioExportAndFolderDiscovery() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("mvc-fmt-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+
+        let sr = 48000
+        let samples = (0..<4800).map { Float(sin(2.0 * Double.pi * 440.0 * Double($0) / Double(sr))) * 0.25 }
+        for fmt in AudioExportFormat.allCases {
+            let dst = tmp.appendingPathComponent("out_\(fmt.rawValue).\(fmt.fileExtension)")
+            try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: fmt, to: dst)
+            let attrs = try FileManager.default.attributesOfItem(atPath: dst.path)
+            XCTAssertGreaterThan((attrs[.size] as? NSNumber)?.intValue ?? 0, 100, "Empty export for \(fmt.rawValue)")
+            let readable = try AVAudioFile(forReading: dst)
+            XCTAssertGreaterThan(readable.length, 0, "Unreadable export for \(fmt.rawValue)")
+        }
+        let discovered = LiveAudioEngine.discoverAudioFiles(in: tmp)
+        XCTAssertEqual(discovered.count, AudioExportFormat.allCases.count)
+    }
+
     @MainActor
     func testExportScreenshotsIfRequested() throws {
         guard let outPath = ProcessInfo.processInfo.environment["MVC_EXPORT_SCREENSHOTS_DIR"], !outPath.isEmpty else {
@@ -305,8 +325,10 @@ final class MVCStudioTests: XCTestCase {
 
         // File Convert page demo state
         vm.selectedFileURL = URL(fileURLWithPath: "/Users/studio/Audio/narration_take04.wav")
+        vm.exportFormat = .flac
         vm.statusNote = "3.3 s · 48 kHz"
         vm.convertedResult = FileConversionResult(
+            samples: [],
             wavData: Data(),
             computeMs: 176.0,
             rtf: 1.0 / 18.8,
@@ -333,9 +355,9 @@ final class MVCStudioTests: XCTestCase {
                       to: outDir.appendingPathComponent("screenshot-live-dark.png"), afterAppear: restoreLive)
 
         vm.route = .convert
-        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 540), scheme: .light,
+        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 575), scheme: .light,
                       to: outDir.appendingPathComponent("screenshot-convert-light.png"), afterAppear: restoreConvert)
-        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 540), scheme: .dark,
+        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 575), scheme: .dark,
                       to: outDir.appendingPathComponent("screenshot-convert-dark.png"), afterAppear: restoreConvert)
 
         try renderPNG(LoRATrainSheet(vm: vm), size: CGSize(width: 560, height: 314), scheme: .light,

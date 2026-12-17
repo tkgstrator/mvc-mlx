@@ -4,7 +4,8 @@ import SwiftUI
 enum SettingsSection: String, CaseIterable, Identifiable {
     case audio = "Audio I/O"
     case engine = "Engine"
-    case models = "Models"
+    case models = "モデル"
+    case diagnostics = "診断"
     var id: String { rawValue }
 }
 
@@ -49,6 +50,8 @@ struct SettingsView: View {
                         engineSettings
                     case .models:
                         modelsSettings
+                    case .diagnostics:
+                        diagnosticsSettings
                     }
                 }
                 .padding(22)
@@ -133,7 +136,7 @@ struct SettingsView: View {
 
     private var modelsSettings: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionHeader("Models")
+            sectionHeader("モデル")
 
             settingRow("モデルフォルダ", vm.weightsDirectory.isEmpty ? "未指定" : vm.weightsDirectory) {
                 HStack(spacing: 6) {
@@ -154,8 +157,8 @@ struct SettingsView: View {
                 }
             }
 
-            settingRow("ベースモデル") {
-                Button("管理を開く…") { vm.activeSheet = .baseModels }
+            settingRow("標準モデル") {
+                Button("ダウンロード…") { vm.activeSheet = .baseModels }
                     .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
             }
 
@@ -192,6 +195,67 @@ struct SettingsView: View {
                 Divider().overlay(ShadcnTheme.border(scheme))
             }
         }
+    }
+
+    private var diagnosticsSettings: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader("診断")
+
+            HStack(spacing: 10) {
+                diagMetric("ENGINE", "MLX")
+                diagMetric("P50 / P95", String(format: "%.1f / %.1f ms", vm.p50LatencyMs, vm.p95LatencyMs))
+                diagMetric("OUTPUT", "48 kHz")
+            }
+
+            ScrollView {
+                Text(vm.logLines.isEmpty ? "No logs yet." : vm.logLines.joined(separator: "\n"))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            .padding(10)
+            .frame(height: 180)
+            .background(ShadcnTheme.mutedSurface(scheme))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+            )
+
+            HStack {
+                Button("ログをコピー") {
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.setString(vm.logLines.joined(separator: "\n"), forType: .string)
+                }
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+
+                Spacer()
+
+                Button("バッファ Reset") { vm.resetBuffers() }
+                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+            }
+        }
+    }
+
+    private func diagMetric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+            Text(value)
+                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                .lineLimit(1)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ShadcnTheme.mutedSurface(scheme))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+        )
     }
 
     private func sectionHeader(_ title: String) -> some View {

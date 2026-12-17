@@ -109,7 +109,7 @@
    - *ソースからビルドする場合*: `open app/MVCStudio.xcodeproj` → Xcode で `⌘R`
 
 ### 2. モデル取得 → LoRA 学習 → 音声変換
-1. **ベースモデルを取得**: アプリ上部の **「ベースモデル」** を開き、Hugging Face ([`ultemica/mvc-mlx`](https://huggingface.co/ultemica/mvc-mlx)) から MIT ベースモデル `.safetensors` をダウンロード（カタログは [`models.json`](models.json) から自動同期）。
+1. **標準モデルを取得**: **「設定」→「モデル」** から Hugging Face ([`ultemica/mvc-mlx`](https://huggingface.co/ultemica/mvc-mlx)) の標準モデル（`.safetensors`）をダウンロード（カタログは [`models.json`](models.json) から自動同期）。
 2. **自分の声の LoRA を作成**: **「LoRA 学習」** から音声フォルダ（5〜30 分）を指定して開始 → 数分で学習が完了し、自動でボイス一覧に登録されます。
 3. **リアルタイム / ファイル変換**: **「ライブ」** タブでリアルタイム音声変換、**「ファイル変換」** タブで 48 kHz オフライン変換と原音比較・WAV 書き出しが行えます。
 4. **ボイス管理**: モデルごとにカスタムラベルとアイコン（PNG / JPG / SF Symbols）を設定できます。

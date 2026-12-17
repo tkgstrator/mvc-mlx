@@ -1,6 +1,41 @@
 import AVFoundation
 import Foundation
 import MVCInference
+import UniformTypeIdentifiers
+
+public enum AudioExportFormat: String, CaseIterable, Identifiable, Sendable {
+    case wav24 = "wav24"
+    case wav16 = "wav16"
+    case flac = "flac"
+    case m4a = "m4a"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .wav24: return "WAV 24-bit"
+        case .wav16: return "WAV 16-bit"
+        case .flac: return "FLAC"
+        case .m4a: return "M4A (AAC)"
+        }
+    }
+
+    public var fileExtension: String {
+        switch self {
+        case .wav24, .wav16: return "wav"
+        case .flac: return "flac"
+        case .m4a: return "m4a"
+        }
+    }
+
+    public var utType: UTType {
+        switch self {
+        case .wav24, .wav16: return .wav
+        case .flac: return UTType(filenameExtension: "flac") ?? .audio
+        case .m4a: return .mpeg4Audio
+        }
+    }
+}
 
 @MainActor
 final class LiveAudioEngine: ObservableObject {
@@ -230,5 +265,104 @@ final class LiveAudioEngine: ObservableObject {
             appendLE(i16)
         }
         return data
+    }
+
+    nonisolated static let supportedAudioExtensions: Set<String> = ["wav", "m4a", "mp3", "flac", "aiff", "aif", "caf"]
+
+    nonisolated static func discoverAudioFiles(in folder: URL) -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: folder,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        var found: [URL] = []
+        for case let fileURL as URL in enumerator {
+            let ext = fileURL.pathExtension.lowercased()
+            if supportedAudioExtensions.contains(ext) {
+                found.append(fileURL)
+            }
+        }
+        return found.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+
+    nonisolated static func writeAudioFile(
+        _ samples: [Float],
+        sampleRate: Int,
+        format: AudioExportFormat,
+        to url: URL
+    ) throws {
+        if FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        if format == .wav16 {
+            let wav = encodeWavPcm16(samples, sampleRate: sampleRate)
+            try wav.write(to: url)
+            return
+        }
+
+        guard let pcmFormat = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: Double(sampleRate),
+            channels: 1,
+            interleaved: false
+        ), let buffer = AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: AVAudioFrameCount(max(1, samples.count))) else {
+            throw NSError(domain: "MVCStudio", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to create audio buffer"])
+        }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        if let ch = buffer.floatChannelData?[0] {
+            for i in 0..<samples.count {
+                ch[i] = max(-1.0, min(1.0, samples[i]))
+            }
+        }
+
+        let settings: [String: Any]
+        switch format {
+        case .wav16:
+            settings = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: Double(sampleRate),
+                AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false,
+            ]
+        case .wav24:
+            settings = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: Double(sampleRate),
+                AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 24,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false,
+            ]
+        case .flac:
+            settings = [
+                AVFormatIDKey: kAudioFormatFLAC,
+                AVSampleRateKey: Double(sampleRate),
+                AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 24,
+            ]
+        case .m4a:
+            settings = [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: Double(sampleRate),
+                AVNumberOfChannelsKey: 1,
+                AVEncoderBitRateKey: 256_000,
+            ]
+        }
+
+        let outFile = try AVAudioFile(
+            forWriting: url,
+            settings: settings,
+            commonFormat: .pcmFormatFloat32,
+            interleaved: false
+        )
+        try outFile.write(from: buffer)
     }
 }

@@ -236,7 +236,7 @@ struct AddEditModelSheet: View {
     }
 }
 
-// MARK: - Dedicated Page: Audio File Conversion (Zero Box-in-Box)
+// MARK: - Dedicated Page: Audio File & Batch Folder Conversion (Zero Box-in-Box)
 
 struct FileConvertView: View {
     @Environment(\.colorScheme) private var scheme
@@ -249,13 +249,30 @@ struct FileConvertView: View {
         GridItem(.flexible(), spacing: 10),
     ]
 
+    private var dropTitle: String {
+        if let folder = vm.batchInputFolderURL {
+            return "\(folder.lastPathComponent)/  (\(vm.batchDiscoveredFiles.count) ファイル)"
+        }
+        return vm.selectedFileURL?.lastPathComponent ?? "音声ファイルまたはフォルダをドロップ"
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 10) {
                     Text("ファイル変換")
                         .font(.system(size: 14, weight: .semibold))
                     Spacer()
+
+                    Picker("", selection: $vm.exportFormat) {
+                        ForEach(AudioExportFormat.allCases) { fmt in
+                            Text(fmt.label).tag(fmt)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 120)
+                    .disabled(vm.isConverting)
+
                     Picker("", selection: $vm.convertMode) {
                         ForEach(MVCConvertMode.allCases) { mode in
                             Text(mode.label).tag(mode)
@@ -263,43 +280,86 @@ struct FileConvertView: View {
                     }
                     .pickerStyle(.segmented)
                     .frame(width: 200)
+                    .disabled(vm.isConverting)
                 }
 
-                VStack(spacing: 6) {
-                    Text(vm.selectedFileURL?.lastPathComponent ?? "音声ファイルを選択またはドロップ")
-                        .font(.system(size: 13, weight: .medium, design: .monospaced))
-                    Text(vm.statusNote)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 34)
-                .background(isDropTargeted ? ShadcnTheme.border(scheme).opacity(0.45) : ShadcnTheme.mutedSurface(scheme))
-                .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
-                        .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                )
-                .contentShape(Rectangle())
-                .onTapGesture { vm.pickAudioFile() }
-                .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-                    guard let item = providers.first else { return false }
-                    item.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { data, _ in
-                        guard let d = data as? Data, let url = URL(dataRepresentation: d, relativeTo: nil) else { return }
-                        Task { @MainActor in
-                            vm.selectedFileURL = url
-                            vm.convertedResult = nil
-                            vm.statusNote = url.lastPathComponent
+                VStack(spacing: 10) {
+                    VStack(spacing: 5) {
+                        Text(dropTitle)
+                            .font(.system(size: 13, weight: .medium, design: .monospaced))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text(vm.statusNote)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 26)
+                    .padding(.horizontal, 16)
+                    .background(isDropTargeted ? ShadcnTheme.border(scheme).opacity(0.45) : ShadcnTheme.mutedSurface(scheme))
+                    .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
+                            .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture { if !vm.isConverting { vm.pickAudioFile() } }
+                    .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+                        guard !vm.isConverting, let item = providers.first else { return false }
+                        item.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { data, _ in
+                            guard let d = data as? Data, let url = URL(dataRepresentation: d, relativeTo: nil) else { return }
+                            Task { @MainActor in vm.setConvertInputURL(url) }
+                        }
+                        return true
+                    }
+
+                    HStack(spacing: 8) {
+                        Button("ファイルを選択…") { vm.pickAudioFile() }
+                            .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                            .disabled(vm.isConverting)
+                        Button("フォルダを選択（一括）…") { vm.pickBatchFolder() }
+                            .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                            .disabled(vm.isConverting)
+
+                        Spacer()
+
+                        if let outDir = vm.batchOutputFolderURL {
+                            Text("出力先: \(outDir.lastPathComponent)/")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Button("変更…") { vm.pickBatchOutputFolder() }
+                                .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
+                                .disabled(vm.isConverting)
+                            if FileManager.default.fileExists(atPath: outDir.path) {
+                                Button("開く") { NSWorkspace.shared.open(outDir) }
+                                    .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
+                            }
                         }
                     }
-                    return true
                 }
 
-                if let res = vm.convertedResult {
+                if vm.isBatchMode, vm.batchTotalCount > 0, (vm.isConverting || vm.batchCompletedCount > 0) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(vm.batchCurrentFile.isEmpty ? vm.statusNote : vm.batchCurrentFile)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer()
+                            Text("\(vm.batchCompletedCount) / \(vm.batchTotalCount)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                        }
+                        ProgressView(value: Double(vm.batchCompletedCount), total: Double(max(1, vm.batchTotalCount)))
+                            .progressViewStyle(.linear)
+                    }
+                } else if !vm.isBatchMode, let res = vm.convertedResult {
                     HStack(spacing: 10) {
                         convertMetric("COMPUTE", String(format: "%.0f ms", res.computeMs))
                         convertMetric("SPEED", String(format: "%.1f× RT", res.rtf > 0 ? 1.0 / res.rtf : 0))
-                        convertMetric("OUTPUT", "\(res.sampleRate / 1000) kHz")
+                        convertMetric("FORMAT", "\(vm.exportFormat.label) · 48k")
                     }
                 }
 
@@ -340,7 +400,7 @@ struct FileConvertView: View {
                                     .stroke(isSelected ? ShadcnTheme.foreground(scheme) : ShadcnTheme.border(scheme), lineWidth: isSelected ? 1.25 : 1)
                             )
                             .contentShape(Rectangle())
-                            .onTapGesture { vm.activateProfile(profile) }
+                            .onTapGesture { if !vm.isConverting { vm.activateProfile(profile) } }
                         }
                     }
                 }
@@ -360,27 +420,40 @@ struct FileConvertView: View {
                         Slider(value: $vm.pitchSemitones, in: -12...12, step: 0.5) { editing in
                             if !editing { vm.applyConfig() }
                         }
+                        .disabled(vm.isConverting)
                     }
-                    .frame(maxWidth: 320)
+                    .frame(maxWidth: 280)
 
                     Spacer()
 
                     HStack(spacing: 8) {
-                        if let url = vm.selectedFileURL {
-                            Button("▶ 原音") { vm.audio.playAudioFile(url: url) }
-                                .buttonStyle(ShadcnButtonStyle(variant: .outline))
+                        if vm.isBatchMode {
+                            if vm.isConverting {
+                                Button("中止") { vm.cancelBatchConversion() }
+                                    .buttonStyle(ShadcnButtonStyle(variant: .destructive))
+                            }
+                            Button(vm.isConverting ? "変換中…" : "一括変換") {
+                                vm.startBatchConversion()
+                            }
+                            .buttonStyle(ShadcnButtonStyle(variant: .primary))
+                            .disabled(!vm.isEngineLoaded || vm.batchDiscoveredFiles.isEmpty || vm.isConverting)
+                        } else {
+                            if let url = vm.selectedFileURL {
+                                Button("▶ 原音") { vm.audio.playAudioFile(url: url) }
+                                    .buttonStyle(ShadcnButtonStyle(variant: .outline))
+                            }
+                            if let res = vm.convertedResult {
+                                Button("▶ 変換後") { vm.audio.playWavData(res.wavData) }
+                                    .buttonStyle(ShadcnButtonStyle(variant: .secondary))
+                                Button("書き出し…") { vm.exportConvertedAudio() }
+                                    .buttonStyle(ShadcnButtonStyle(variant: .outline))
+                            }
+                            Button(vm.isConverting ? "変換中…" : "変換") {
+                                vm.convertSelectedFile()
+                            }
+                            .buttonStyle(ShadcnButtonStyle(variant: .primary))
+                            .disabled(!vm.isEngineLoaded || vm.selectedFileURL == nil || vm.isConverting)
                         }
-                        if let res = vm.convertedResult {
-                            Button("▶ 変換後") { vm.audio.playWavData(res.wavData) }
-                                .buttonStyle(ShadcnButtonStyle(variant: .secondary))
-                            Button("WAV 書き出し…") { vm.exportConvertedWav() }
-                                .buttonStyle(ShadcnButtonStyle(variant: .outline))
-                        }
-                        Button(vm.isConverting ? "変換中…" : "変換") {
-                            vm.convertSelectedFile()
-                        }
-                        .buttonStyle(ShadcnButtonStyle(variant: .primary))
-                        .disabled(!vm.isEngineLoaded || vm.selectedFileURL == nil || vm.isConverting)
                     }
                 }
             }
@@ -403,84 +476,7 @@ struct FileConvertView: View {
     }
 }
 
-// MARK: - Dialog C: Diagnostics & Logs
-
-struct DiagnosticsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
-    @ObservedObject var vm: StudioViewModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("診断")
-                .font(.system(size: 15, weight: .semibold))
-
-            Divider().overlay(ShadcnTheme.border(scheme))
-
-            HStack(spacing: 10) {
-                diagMetric("ENGINE", "MLX")
-                diagMetric("P50 / P95", String(format: "%.1f / %.1f ms", vm.p50LatencyMs, vm.p95LatencyMs))
-                diagMetric("OUTPUT", "48 kHz")
-            }
-
-            ScrollView {
-                Text(vm.logLines.isEmpty ? "No engine logs yet." : vm.logLines.joined(separator: "\n"))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-            }
-            .padding(10)
-            .frame(height: 150)
-            .background(ShadcnTheme.mutedSurface(scheme))
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
-            )
-
-            HStack {
-                Button("ログをコピー") {
-                    let pb = NSPasteboard.general
-                    pb.clearContents()
-                    pb.setString(vm.logLines.joined(separator: "\n"), forType: .string)
-                }
-                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-
-                Spacer()
-
-                Button("バッファ Reset") { vm.resetBuffers() }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline))
-                Button("閉じる") { dismiss() }
-                    .buttonStyle(ShadcnButtonStyle(variant: .primary))
-            }
-        }
-        .padding(20)
-        .frame(width: 500)
-        .background(ShadcnTheme.card(scheme))
-    }
-
-    private func diagMetric(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-            Text(value)
-                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                .lineLimit(1)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ShadcnTheme.mutedSurface(scheme))
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
-        )
-    }
-}
-
-// MARK: - Dialog D: Hugging Face Base Model Downloader (Remote models.json)
+// MARK: - Dialog C: Model Downloader (Remote models.json)
 
 struct BaseModelsSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -492,7 +488,7 @@ struct BaseModelsSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ベースモデル")
+                    Text("標準モデル")
                         .font(.system(size: 15, weight: .semibold))
                     Text(downloader.manifestStatus)
                         .font(.system(size: 10.5, design: .monospaced))
