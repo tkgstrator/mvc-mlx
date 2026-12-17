@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mvc-mlx-training"
-version = "0.6.0"
+version = "0.1.0"
 description = "Base model pretraining, causal frontend distillation, oQ4e quantization, and .safetensors export toolkit for MVC-MLX."
 license = { text = "MIT" }
 requires-python = ">=3.10"
