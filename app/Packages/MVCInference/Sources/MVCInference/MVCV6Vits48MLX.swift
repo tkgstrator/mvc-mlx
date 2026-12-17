@@ -428,7 +428,7 @@ public final class MVCV6Vits48MLX {
             var out: MLXArray?
             for i in 0..<Self.flowLayers {
                 let xin = convI2C(h, p[fp + "in_w.\(i)"]!, p[fp + "in_b.\(i)"]!, k: Self.flowKernel, pad: Self.flowKernel / 2, differentiable: differentiable)
-                let acts = tanh(xin[0..., 0..., 0..<Self.hidden]) * sigmoid(xin[0..., 0..., Self.hidden..<(2 * Self.hidden)])
+                let acts = MLX.tanh(xin[0..., 0..., 0..<Self.hidden]) * sigmoid(xin[0..., 0..., Self.hidden..<(2 * Self.hidden)])
                 let rs = addMM(p[fp + "rs_b.\(i)"]!, acts, p[fp + "rs_w.\(i)"]!)
                 let skip: MLXArray
                 if i < Self.flowLayers - 1 {
@@ -531,7 +531,7 @@ public final class MVCV6Vits48MLX {
             x = mrfStage(si, x, p: p, mrfModes: mrfModes, differentiable: differentiable)
         }
         let x32 = lrelu(x.asType(.float32), Self.postSlope)
-        let y = tanh(conv1d(x32, p["dec.post_w"]!, padding: 3))
+        let y = MLX.tanh(conv1d(x32, p["dec.post_w"]!, padding: 3))
         return (y[0..., 0..., 0], off)
     }
 
@@ -545,7 +545,7 @@ public final class MVCV6Vits48MLX {
         mrfModes: [Int]
     ) -> MLXArray {
         let (m, logs) = encP(phArr, pitchArr, p: p, dt: .float32, differentiable: true)
-        let zp = m + exp(logs) * znArr * Self.zScale
+        let zp = m + MLX.exp(logs) * znArr * Self.zScale
         let z = flowReverse(zp, p: p, dt: .float32, differentiable: true)
         let (y, _) = dec(z, harArr, p: p, dt: .float32, mrfModes: mrfModes, crop: nil, differentiable: true)
         return y
@@ -577,7 +577,7 @@ public final class MVCV6Vits48MLX {
         let harArr = MLXArray(har, [1, T * Self.hop48k])
 
         let (m, logs) = encP(phArr, pitchArr, p: weights.p, dt: weights.frontDType)
-        let zp = m + exp(logs) * znArr * Self.zScale
+        let zp = m + MLX.exp(logs) * znArr * Self.zScale
         let z = flowReverse(zp, p: weights.p, dt: weights.frontDType)
         let (y, _) = dec(z, harArr, p: weights.p, dt: weights.decDType, mrfModes: weights.mrfModes, crop: nil)
         return y
@@ -614,7 +614,7 @@ public final class MVCV6Vits48MLX {
                 pDict[k] = args[4 + idx]
             }
             let (m, logs) = self.encP(phArr, pitchArr, p: pDict, dt: frontDT)
-            let zp = m + exp(logs) * znArr * Self.zScale
+            let zp = m + MLX.exp(logs) * znArr * Self.zScale
             let z = self.flowReverse(zp, p: pDict, dt: frontDT)
             let zDec = skipH > 0 ? z[0..., skipH..., 0...] : z
             let (y, off) = self.dec(zDec, harArr, p: pDict, dt: decDT, mrfModes: modes, crop: crop)
@@ -692,7 +692,7 @@ public final class MVCV6Vits48MLX {
             nextTail = (xf > 0 && res.count > 1) ? res[1] : nil
         } else {
             let (m, logs) = encP(phArr, pitchArr, p: weights.p, dt: weights.frontDType)
-            let zp = m + exp(logs) * znArr * Self.zScale
+            let zp = m + MLX.exp(logs) * znArr * Self.zScale
             let z = flowReverse(zp, p: weights.p, dt: weights.frontDType)
             let zDec = skipH > 0 ? z[0..., skipH..., 0...] : z
             let (y, off) = dec(zDec, harArr, p: weights.p, dt: weights.decDType, mrfModes: weights.mrfModes, crop: crop)

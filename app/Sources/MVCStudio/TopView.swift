@@ -53,8 +53,10 @@ struct RootShellView: View {
 
             Group {
                 switch vm.route {
-                case .top:
+                case .live:
                     TopView(vm: vm)
+                case .convert:
+                    FileConvertView(vm: vm)
                 case .settings:
                     SettingsView(vm: vm, embedded: true)
                 }
@@ -62,15 +64,13 @@ struct RootShellView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(ShadcnTheme.background(scheme))
-        .frame(minWidth: 760, minHeight: 580)
+        .frame(minWidth: 760, minHeight: 560)
         .sheet(item: $vm.activeSheet) { sheet in
             switch sheet {
             case .addModel:
                 AddEditModelSheet(vm: vm, existing: nil)
             case .editModel(let profile):
                 AddEditModelSheet(vm: vm, existing: profile)
-            case .fileConvert:
-                FileConvertSheet(vm: vm)
             case .diagnostics:
                 DiagnosticsSheet(vm: vm)
             case .baseModels:
@@ -83,32 +83,41 @@ struct RootShellView: View {
     }
 
     private var topNavigationBar: some View {
-        HStack(spacing: 10) {
-            Text("MVC-MLX")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(ShadcnTheme.foreground(scheme))
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Text("MVC-MLX")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(ShadcnTheme.foreground(scheme))
 
-            StatusBadge(text: "48 kHz · Swift MLX")
-            StatusBadge(
-                text: vm.isLoadingEngine ? "Loading…" : (vm.isEngineLoaded ? "Ready" : "未読込"),
-                dotColor: vm.isEngineLoaded ? ShadcnTheme.positive : (vm.isLoadingEngine ? ShadcnTheme.warning : ShadcnTheme.destructive)
-            )
+                StatusBadge(
+                    text: vm.isLoadingEngine ? "Loading…" : (vm.isEngineLoaded ? "Ready" : "未読込"),
+                    dotColor: vm.isEngineLoaded ? ShadcnTheme.positive : (vm.isLoadingEngine ? ShadcnTheme.warning : ShadcnTheme.destructive)
+                )
+            }
+
+            Divider()
+                .frame(height: 16)
+                .overlay(ShadcnTheme.border(scheme))
+
+            HStack(spacing: 4) {
+                ForEach(RootRoute.allCases) { tab in
+                    Button(tab.rawValue) { vm.route = tab }
+                        .buttonStyle(ShadcnButtonStyle(variant: vm.route == tab ? .primary : .ghost, compact: true))
+                }
+            }
 
             Spacer()
 
-            Button("LoRA 学習 (MLX)") { vm.activeSheet = .trainLoRA }
-                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+            HStack(spacing: 6) {
+                Button("LoRA 学習") { vm.activeSheet = .trainLoRA }
+                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
 
-            Button("ベースモデル (HF)") { vm.activeSheet = .baseModels }
-                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                Button("ベースモデル") { vm.activeSheet = .baseModels }
+                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
 
-            Button("診断") { vm.activeSheet = .diagnostics }
-                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-
-            Button(vm.route == .settings ? "トップ" : "設定") {
-                vm.route = (vm.route == .settings) ? .top : .settings
+                Button("診断") { vm.activeSheet = .diagnostics }
+                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
             }
-            .buttonStyle(ShadcnButtonStyle(variant: vm.route == .settings ? .primary : .outline, compact: true))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
@@ -136,8 +145,6 @@ struct TopView: View {
                 voicesSection
                 Divider().overlay(ShadcnTheme.border(scheme))
                 quickControlsSection
-                Divider().overlay(ShadcnTheme.border(scheme))
-                fileConvertEntryRow
             }
             .padding(22)
         }
@@ -154,7 +161,7 @@ struct TopView: View {
                     Text("リアルタイム音声変換")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(ShadcnTheme.foreground(scheme))
-                    Text("\(vm.inputDevices.first(where: { $0.id == vm.selectedInputDeviceID })?.name ?? "Default Mic") → Pure Swift MLX 48 kHz → \(vm.outputDevices.first(where: { $0.id == vm.selectedOutputDeviceID })?.name ?? "Default Output")")
+                    Text("\(vm.inputDevices.first(where: { $0.id == vm.selectedInputDeviceID })?.name ?? "Default Mic") → \(vm.outputDevices.first(where: { $0.id == vm.selectedOutputDeviceID })?.name ?? "Default Output")")
                         .font(.system(size: 11.5))
                         .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
                 }
@@ -208,9 +215,6 @@ struct TopView: View {
                 Text("ボイスモデル")
                     .font(.system(size: 13.5, weight: .semibold))
                 Spacer()
-                Text("切替 < 1 ms (Zero-Copy)")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
             }
 
             LazyVGrid(columns: columns, spacing: 10) {
@@ -342,23 +346,6 @@ struct TopView: View {
                     }
                 }
             }
-        }
-    }
-
-    private var fileConvertEntryRow: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("音声ファイルのオフライン変換 (48 kHz · 18.8× RT)")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("WAV / M4A / MP3 を Offline Studio または Online 再現で変換・比較")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-            }
-            Spacer()
-            Button("ファイル変換を開く…") {
-                vm.activeSheet = .fileConvert
-            }
-            .buttonStyle(ShadcnButtonStyle(variant: .outline))
         }
     }
 }

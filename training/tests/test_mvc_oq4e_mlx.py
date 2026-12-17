@@ -5,7 +5,7 @@ Run (Apple Silicon)::
     /opt/homebrew/bin/uv run --no-project --with mlx --with torch --with torchaudio --with numpy --with soundfile \\
         --with pytest pytest tools/voice-training/tests/test_mvc_oq4e_mlx.py -v -s
 
-Real-weight tests use ``.build/mvc-stage2-weights`` (``MVC_STAGE2_WEIGHTS``) and the 8 clean Japanese Common Voice
+Real-weight tests use ``.build/mvc-stage2-weights`` (``MVC_STAGE2_WEIGHTS``) and the 8 held-out Japanese speech
 inputs under ``.build/voice-comparison/quality/input`` (``MVC_CALIB_DIR``): files 0-5 (+2 synthetic speech-like
 clips) calibrate the imatrix / sensitivities, files 6-7 are held out for every reported metric. No converted
 (speaker) outputs are used for calibration.

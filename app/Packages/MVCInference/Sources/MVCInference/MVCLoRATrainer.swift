@@ -38,6 +38,24 @@ public struct MVCLoRAProgress: Sendable {
     public let avgStepMs: Double
     public let etaSeconds: Double
     public let message: String
+
+    public init(
+        phase: MVCLoRAPhase,
+        step: Int,
+        totalSteps: Int,
+        loss: Float,
+        avgStepMs: Double,
+        etaSeconds: Double,
+        message: String
+    ) {
+        self.phase = phase
+        self.step = step
+        self.totalSteps = totalSteps
+        self.loss = loss
+        self.avgStepMs = avgStepMs
+        self.etaSeconds = etaSeconds
+        self.message = message
+    }
 }
 
 public struct MVCLoRATrainingResult: Sendable {
@@ -102,7 +120,7 @@ private struct RealSTFTResolution {
         let frames = concatenated(parts, axis: 1) // [nFrames, nFFT]
         let re = matmul(frames, cosW)
         let im = matmul(frames, sinW)
-        return sqrt(re * re + im * im + Float(1e-7))
+        return MLX.sqrt(re * re + im * im + Float(1e-7))
     }
 }
 
@@ -121,14 +139,14 @@ private struct MultiResSTFTLoss {
     func callAsFunction(pred: MLXArray, target: MLXArray) -> MLXArray {
         let p1 = pred.reshaped([-1])
         let t1 = target.reshaped([-1])
-        var total = abs(p1 - t1).mean() * Float(2.0)
+        var total = MLX.abs(p1 - t1).mean() * Float(2.0)
         let invN = Float(1.0 / Double(resolutions.count))
         for res in resolutions {
             let pm = res.magnitude(p1)
             let tm = res.magnitude(t1)
             let diff = pm - tm
-            let sc = sqrt((diff * diff).sum() + Float(1e-7)) / sqrt((tm * tm).sum() + Float(1e-7))
-            let logL1 = abs(log(pm + Float(1e-5)) - log(tm + Float(1e-5))).mean()
+            let sc = MLX.sqrt((diff * diff).sum() + Float(1e-7)) / MLX.sqrt((tm * tm).sum() + Float(1e-7))
+            let logL1 = MLX.abs(MLX.log(pm + Float(1e-5)) - MLX.log(tm + Float(1e-5))).mean()
             total = total + (sc + logL1) * invN
         }
         return total
@@ -484,7 +502,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
                     sqNorm = sqNorm + (g * g).sum()
                 }
             }
-            let totalNorm = sqrt(sqNorm + Float(1e-12))
+            let totalNorm = MLX.sqrt(sqNorm + Float(1e-12))
             let clipCoeff = minimum(MLXArray(Float(1.0)), MLXArray(config.gradClipNorm) / totalNorm)
 
             // Cosine LR schedule with short warmup
@@ -511,7 +529,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
                 let vNew = vPrev * beta2 + (g * g) * (1.0 - beta2)
                 let mHat = mNew / bc1
                 let vHat = vNew / bc2
-                let wNew = w * (1.0 - lr * config.weightDecay) - (mHat / (sqrt(vHat) + eps)) * lr
+                let wNew = w * (1.0 - lr * config.weightDecay) - (mHat / (MLX.sqrt(vHat) + eps)) * lr
                 loraParams[name] = wNew
                 adamM[name] = mNew
                 adamV[name] = vNew

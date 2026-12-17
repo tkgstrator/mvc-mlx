@@ -55,42 +55,42 @@ public enum BaseModelCatalog {
             name: "MVC v6 Base (48 kHz)",
             filename: "mvc_v6_base_48k.safetensors",
             subtitle: "48 kHz VITS Flow + 512ch NSF-HiFiGAN ContPhase (.safetensors)",
-            sizeHint: "~77 MB",
+            sizeHint: "77.0 MB",
             license: "MIT",
             category: "base",
             required: true,
-            hfRepo: "tkgstrator/mvc-mlx",
+            hfRepo: "ultemica/mvc-mlx",
             hfPath: "mvc_v6_base_48k.safetensors",
-            url: "https://huggingface.co/tkgstrator/mvc-mlx/resolve/main/mvc_v6_base_48k.safetensors?download=true",
-            sha256: nil
+            url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/mvc_v6_base_48k.safetensors?download=true",
+            sha256: "32f02f34b93e231c8c25078e141c331b209a25b283cad2f094f9d144aba04d41"
         ),
         BaseModelSpec(
             id: "content_student_v3",
             name: "ContentStudent-v3",
             filename: "content_student_v3.safetensors",
             subtitle: "10.4M causal Transformer (20/40 ms lookahead, 768d, .safetensors)",
-            sizeHint: "~36 MB",
+            sizeHint: "36.0 MB",
             license: "MIT",
             category: "frontend",
             required: true,
-            hfRepo: "tkgstrator/mvc-mlx",
+            hfRepo: "ultemica/mvc-mlx",
             hfPath: "content_student_v3.safetensors",
-            url: "https://huggingface.co/tkgstrator/mvc-mlx/resolve/main/content_student_v3.safetensors?download=true",
-            sha256: nil
+            url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/content_student_v3.safetensors?download=true",
+            sha256: "af8159c872300d8ba8cbd51aec589ebc3e8aacc3436b8cb4fda097801fc77bd2"
         ),
         BaseModelSpec(
             id: "rmvpe_student",
             name: "RMVPEStudent",
             filename: "rmvpe_student.safetensors",
             subtitle: "3.16M causal pitch & voicing frontend (20 ms lookahead, .safetensors)",
-            sizeHint: "~6.0 MB",
+            sizeHint: "6.0 MB",
             license: "MIT",
             category: "frontend",
             required: true,
-            hfRepo: "tkgstrator/mvc-mlx",
+            hfRepo: "ultemica/mvc-mlx",
             hfPath: "rmvpe_student.safetensors",
-            url: "https://huggingface.co/tkgstrator/mvc-mlx/resolve/main/rmvpe_student.safetensors?download=true",
-            sha256: nil
+            url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/rmvpe_student.safetensors?download=true",
+            sha256: "199e7b083028e7880aea002df7b1aa0a121920c88cbeee1110f03414476c8980"
         ),
     ]
 }

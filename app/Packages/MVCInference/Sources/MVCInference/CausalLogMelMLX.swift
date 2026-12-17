@@ -108,9 +108,9 @@ public final class CausalLogMelMLX {
         let y = matmul(frames, dft) // [B, n, 1026]
         let re = y[0..., 0..., 0..<MVCConstants.nFreqs]
         let im = y[0..., 0..., MVCConstants.nFreqs..<(MVCConstants.nFreqs * 2)]
-        let mag = sqrt(re * re + im * im)
+        let mag = MLX.sqrt(re * re + im * im)
         let mel = matmul(mag, fb)
-        return (log(maximum(mel, MLXArray(Float(1e-5)))) + Float(5.0)) / Float(5.0)
+        return (MLX.log(maximum(mel, MLXArray(Float(1e-5)))) + Float(5.0)) / Float(5.0)
     }
 
     /// Batch call: `[B, N]` or `[N]` -> `[B, N / 160, 128]` float32.

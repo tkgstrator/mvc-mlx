@@ -3,7 +3,7 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
     case audio = "Audio I/O"
-    case engine = "MLX Engine"
+    case engine = "Engine"
     case models = "Models"
     var id: String { rawValue }
 }
@@ -61,9 +61,9 @@ struct SettingsView: View {
 
     private var audioSettings: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionHeader("Audio I/O", "マイク入力・出力先デバイス・モニタリング設定")
+            sectionHeader("Audio I/O")
 
-            settingRow("入力デバイス (マイク)", "16 kHz モノラルへ自動リサンプリング") {
+            settingRow("入力デバイス") {
                 Picker("", selection: $vm.selectedInputDeviceID) {
                     ForEach(vm.inputDevices) { dev in
                         Text(dev.name).tag(dev.id)
@@ -73,7 +73,7 @@ struct SettingsView: View {
                 .frame(width: 220)
             }
 
-            settingRow("出力デバイス", "配信・通話連携には BlackHole 2ch 等を指定") {
+            settingRow("出力デバイス") {
                 Picker("", selection: $vm.selectedOutputDeviceID) {
                     ForEach(vm.outputDevices) { dev in
                         Text(dev.name).tag(dev.id)
@@ -91,7 +91,7 @@ struct SettingsView: View {
                 .frame(width: 180)
             }
 
-            settingRow("デバイス一覧を更新", "USB マイクや仮想デバイス接続後に再スキャン") {
+            settingRow("デバイス一覧") {
                 Button("再スキャン") { vm.refreshDevices() }
                     .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
             }
@@ -100,22 +100,17 @@ struct SettingsView: View {
 
     private var engineSettings: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionHeader("MLX Engine", "Pure Swift (mlx-swift) インプロセス Apple Silicon GPU 推論")
+            sectionHeader("Engine")
 
-            settingRow(
-                "推論バックエンド",
-                vm.isEngineLoaded
-                    ? "MVC v6 (48 kHz VITS Flow + 512ch NSF-HiFiGAN ContPhase) 稼働中"
-                    : "モデル未読込 — 重みディレクトリまたは Base Models (HF) を確認"
-            ) {
-                Button(vm.isLoadingEngine ? "読込中…" : "モデルを再読込") {
+            settingRow("状態", vm.isEngineLoaded ? "Ready" : "未読込") {
+                Button(vm.isLoadingEngine ? "読込中…" : "再読込") {
                     vm.loadEngineIfAvailable()
                 }
                 .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
                 .disabled(vm.isLoadingEngine)
             }
 
-            settingRow("Target Speaker F0", "\(Int(vm.targetHz)) Hz") {
+            settingRow("Target F0", "\(Int(vm.targetHz)) Hz") {
                 Slider(value: $vm.targetHz, in: 90...420, step: 5) { editing in
                     if !editing { vm.applyConfig() }
                 }
@@ -129,8 +124,8 @@ struct SettingsView: View {
                 .frame(width: 180)
             }
 
-            settingRow("ストリーミング状態", "ContPhase 位相アキュムレータ & FIFO を初期化") {
-                Button("バッファ Reset") { vm.resetBuffers() }
+            settingRow("バッファ") {
+                Button("Reset") { vm.resetBuffers() }
                     .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
             }
         }
@@ -138,9 +133,9 @@ struct SettingsView: View {
 
     private var modelsSettings: some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionHeader("Models & Paths", "登録済みボイスプロファイルと重みフォルダ")
+            sectionHeader("Models")
 
-            settingRow("重みディレクトリ", vm.weightsDirectory.isEmpty ? "未指定" : vm.weightsDirectory) {
+            settingRow("モデルフォルダ", vm.weightsDirectory.isEmpty ? "未指定" : vm.weightsDirectory) {
                 HStack(spacing: 6) {
                     Button("Finder で開く") {
                         NSWorkspace.shared.open(vm.downloader.weightsDirectory)
@@ -159,8 +154,8 @@ struct SettingsView: View {
                 }
             }
 
-            settingRow("ベースモデル (Hugging Face)", "ContentStudent-v3 / RMVPEStudent / MVC v6 (.safetensors) の管理") {
-                Button("ダウンロード管理を開く…") { vm.activeSheet = .baseModels }
+            settingRow("ベースモデル") {
+                Button("管理を開く…") { vm.activeSheet = .baseModels }
                     .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
             }
 
@@ -199,26 +194,24 @@ struct SettingsView: View {
         }
     }
 
-    private func sectionHeader(_ title: String, _ subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 15, weight: .semibold))
-            Text(subtitle)
-                .font(.system(size: 11.5))
-                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-        }
-        .padding(.bottom, 12)
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 15, weight: .semibold))
+            .padding(.bottom, 12)
     }
 
-    private func settingRow<Control: View>(_ title: String, _ subtitle: String, @ViewBuilder control: () -> Control) -> some View {
+    private func settingRow<Control: View>(_ title: String, _ subtitle: String? = nil, @ViewBuilder control: () -> Control) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 12.5, weight: .medium))
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
                 }
                 Spacer()
                 control()

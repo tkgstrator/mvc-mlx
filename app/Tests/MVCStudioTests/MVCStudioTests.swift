@@ -1,5 +1,6 @@
 import AppKit
 import MVCInference
+import SwiftUI
 import XCTest
 @testable import MVCStudio
 
@@ -151,5 +152,195 @@ final class MVCStudioTests: XCTestCase {
         XCTAssertTrue(mgr.states["f0g48k"]?.isInstalled == true)
         XCTAssertEqual(mgr.missingRequiredCount, 0)
         XCTAssertEqual(try ModelDownloadManager.sha256Hex(of: dummy).count, 64)
+    }
+
+    @MainActor
+    func testExportScreenshotsIfRequested() throws {
+        guard let outPath = ProcessInfo.processInfo.environment["MVC_EXPORT_SCREENSHOTS_DIR"], !outPath.isEmpty else {
+            return
+        }
+        let outDir = URL(fileURLWithPath: outPath, isDirectory: true)
+        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+        // Verify newly exported base model bundle loads cleanly if MVC_VERIFY_BASE_DIR is provided
+        if let baseDirPath = ProcessInfo.processInfo.environment["MVC_VERIFY_BASE_DIR"], !baseDirPath.isEmpty {
+            let baseDir = URL(fileURLWithPath: baseDirPath, isDirectory: true)
+            let eng = MVCEngine()
+            try eng.loadModels(
+                contentURL: baseDir.appendingPathComponent("content_student_v3.safetensors"),
+                rmvpeURL: baseDir.appendingPathComponent("rmvpe_student.safetensors"),
+                voiceURLs: ["base_48k": baseDir.appendingPathComponent("mvc_v6_base_48k.safetensors")],
+                warmup: true
+            )
+            XCTAssertTrue(eng.snapshot().isLoaded)
+        }
+
+        // Build clean demo state for README screenshots
+        let vm = StudioViewModel()
+        vm.isEngineLoaded = true
+        vm.isLoadingEngine = false
+        vm.latencyModeMs = 120
+        vm.pitchSemitones = 0.0
+        vm.targetHz = 270.0
+        vm.noiseGateDb = -60.0
+        vm.devices = [
+            AudioDeviceInfo(id: 101, name: "Studio USB Microphone", hasInput: true, hasOutput: false),
+            AudioDeviceInfo(id: 202, name: "BlackHole 2ch (Virtual Output)", hasInput: false, hasOutput: true),
+        ]
+        vm.selectedInputDeviceID = 101
+        vm.selectedOutputDeviceID = 202
+        vm.profiles = [
+            VoiceModelProfile(
+                serverKey: "narrator_lora",
+                label: "Narrator (LoRA)",
+                checkpointPath: "/Models/mvc_v6_narrator_lora_48k.safetensors",
+                icon: .symbol("sparkles"),
+                targetHz: 270.0,
+                defaultPitchSemitones: 0.0,
+                archBadge: "v6 48k LoRA",
+                fileSizeMB: 77.0
+            ),
+            VoiceModelProfile(
+                serverKey: "clear_voice",
+                label: "Clear Voice",
+                checkpointPath: "/Models/mvc_v6_clear_48k.safetensors",
+                icon: .symbol("waveform"),
+                targetHz: 235.0,
+                defaultPitchSemitones: -1.5,
+                archBadge: "v6 48k LoRA",
+                fileSizeMB: 77.0
+            ),
+            VoiceModelProfile(
+                serverKey: "base_48k",
+                label: "Base 48 kHz",
+                checkpointPath: "/Models/mvc_v6_base_48k.safetensors",
+                icon: .symbol("mic.fill"),
+                targetHz: 210.0,
+                defaultPitchSemitones: 0.0,
+                archBadge: "v6 48k Base",
+                fileSizeMB: 77.0
+            ),
+        ]
+        vm.activeVoiceKey = "narrator_lora"
+        vm.audio.isRunning = true
+        vm.audio.liveComputeMs = 16.5
+        vm.audio.liveRTF = 0.83
+        var wave = [Float](repeating: 0, count: 128)
+        for i in 0..<128 {
+            let t = Float(i) / 127.0
+            let env = sin(t * Float.pi) * (0.45 + 0.55 * abs(sin(t * 9.5 + 0.6)))
+            wave[i] = env * 0.24 * sin(t * 42.0)
+        }
+        vm.audio.outputWave = wave
+        vm.audio.inputWave = wave
+
+        // LoRA sheet demo state
+        vm.loraFolderURL = URL(fileURLWithPath: "/Users/studio/Dataset/speaker_clips_48k")
+        vm.loraDiscoveredCount = 128
+        vm.loraVoiceLabel = "MyVoice (48k LoRA)"
+        vm.loraConfig.rank = 16
+        vm.loraConfig.steps = 400
+        vm.isTrainingLoRA = true
+        vm.loraProgress = MVCLoRAProgress(
+            phase: .training,
+            step: 240,
+            totalSteps: 400,
+            loss: 0.4120,
+            avgStepMs: 580.0,
+            etaSeconds: 93.0,
+            message: "Step 240/400 · loss=0.4120 · 580 ms/step"
+        )
+
+        func renderPNG<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, to url: URL, afterAppear: (() -> Void)? = nil) throws {
+            let framed = view
+                .frame(width: size.width, height: size.height)
+                .environment(\.colorScheme, scheme)
+            let appearanceName: NSAppearance.Name = (scheme == .dark) ? .darkAqua : .aqua
+            let hosting = NSHostingView(rootView: framed)
+            hosting.appearance = NSAppearance(named: appearanceName)
+            hosting.frame = NSRect(origin: .zero, size: size)
+
+            let win = NSWindow(
+                contentRect: NSRect(origin: .zero, size: size),
+                styleMask: [.titled, .closable, .miniaturizable],
+                backing: .buffered,
+                defer: false
+            )
+            win.appearance = NSAppearance(named: appearanceName)
+            win.title = "MVC-MLX"
+            win.contentView = hosting
+            win.layoutIfNeeded()
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+            afterAppear?()
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.06))
+
+            let scale: CGFloat = 2.0
+            let pxW = Int(size.width * scale)
+            let pxH = Int(size.height * scale)
+            guard let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: pxW,
+                pixelsHigh: pxH,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            ) else {
+                XCTFail("Failed to allocate NSBitmapImageRep")
+                return
+            }
+            rep.size = size
+            hosting.cacheDisplay(in: hosting.bounds, to: rep)
+            guard let png = rep.representation(using: .png, properties: [:]) else {
+                XCTFail("Failed to encode PNG")
+                return
+            }
+            try png.write(to: url)
+        }
+
+        // File Convert page demo state
+        vm.selectedFileURL = URL(fileURLWithPath: "/Users/studio/Audio/narration_take04.wav")
+        vm.statusNote = "3.3 s · 48 kHz"
+        vm.convertedResult = FileConversionResult(
+            wavData: Data(),
+            computeMs: 176.0,
+            rtf: 1.0 / 18.8,
+            sampleRate: 48000
+        )
+
+        let restoreLive = {
+            vm.route = .live
+            vm.isEngineLoaded = true
+            vm.isLoadingEngine = false
+            vm.activeVoiceKey = "narrator_lora"
+        }
+        let restoreConvert = {
+            vm.route = .convert
+            vm.isEngineLoaded = true
+            vm.isLoadingEngine = false
+            vm.activeVoiceKey = "narrator_lora"
+        }
+
+        vm.route = .live
+        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 590), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-live-light.png"), afterAppear: restoreLive)
+        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 590), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-live-dark.png"), afterAppear: restoreLive)
+
+        vm.route = .convert
+        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 540), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-convert-light.png"), afterAppear: restoreConvert)
+        try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 540), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-convert-dark.png"), afterAppear: restoreConvert)
+
+        try renderPNG(LoRATrainSheet(vm: vm), size: CGSize(width: 560, height: 314), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-lora-light.png"))
+        try renderPNG(LoRATrainSheet(vm: vm), size: CGSize(width: 560, height: 314), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-lora-dark.png"))
     }
 }

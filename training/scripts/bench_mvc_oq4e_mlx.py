@@ -13,7 +13,7 @@ the quantized linears as ``mx.quantized_matmul`` with FP16 compute.
 Latency: per chunk size (1 frame = 10 ms, 2 frames = 20 ms), ``--warmup`` (50) + ``--iters`` (500) fully synchronised
 calls (``mx.eval`` of the outputs and the whole streaming state), fresh mel chunks every call.
 
-Accuracy (held-out Common Voice files 6-7, never used for calibration): Content = mean frame cosine vs FP32;
+Accuracy (held-out validation clips 6-7, never used for calibration): Content = mean frame cosine vs FP32;
 RMVPE = median / mean |cents| on frames voiced in both + UV agreement vs FP32.
 
 ``--mvc`` also reports MVCBaseNet 54k + speaker LoRA32 (size + held-out waveform SNR / MAE vs FP32; the fused Metal

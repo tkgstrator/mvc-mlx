@@ -13,6 +13,29 @@
 
 ---
 
+## アプリ画面（`MVCStudio` · Native macOS SwiftUI）
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-live-dark.png">
+  <img src="assets/screenshot-live-light.png" alt="MVCStudio Live Real-Time Conversion" width="100%">
+</picture>
+
+<details>
+<summary>ファイル変換ページ・オンデバイス LoRA 学習シートを見る</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-convert-dark.png">
+  <img src="assets/screenshot-convert-light.png" alt="MVCStudio File Conversion Page" width="100%">
+</picture>
+<br><br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-lora-dark.png">
+  <img src="assets/screenshot-lora-light.png" alt="MVCStudio On-Device MLX LoRA Trainer" width="70%">
+</picture>
+</details>
+
+---
+
 ## 特長（なぜ MVC-MLX なのか）
 
 ### 1. 既存技術に劣らない品質と、リアルタイム領域での明確な優位性
@@ -86,9 +109,9 @@
    - *ソースからビルドする場合*: `open app/MVCStudio.xcodeproj` → Xcode で `⌘R`
 
 ### 2. モデル取得 → LoRA 学習 → 音声変換
-1. **ベースモデルを取得**: アプリ上部の **「ベースモデル (HF)」** を開き、Hugging Face から `.safetensors` をダウンロード（カタログは [`models.json`](models.json) から自動同期）。
-2. **自分の声の LoRA を作成**: **「LoRA 学習 (MLX)」** から音声フォルダ（5〜30 分）を指定して開始 → 数分で学習が完了し、自動でボイス一覧に登録されます。
-3. **リアルタイム / ファイル変換**: マイクと出力先（BlackHole 等）を選んで **「変換を開始」**、または音声ファイルをドロップして 48 kHz オフライン変換。
+1. **ベースモデルを取得**: アプリ上部の **「ベースモデル」** を開き、Hugging Face ([`ultemica/mvc-mlx`](https://huggingface.co/ultemica/mvc-mlx)) から MIT ベースモデル `.safetensors` をダウンロード（カタログは [`models.json`](models.json) から自動同期）。
+2. **自分の声の LoRA を作成**: **「LoRA 学習」** から音声フォルダ（5〜30 分）を指定して開始 → 数分で学習が完了し、自動でボイス一覧に登録されます。
+3. **リアルタイム / ファイル変換**: **「ライブ」** タブでリアルタイム音声変換、**「ファイル変換」** タブで 48 kHz オフライン変換と原音比較・WAV 書き出しが行えます。
 4. **ボイス管理**: モデルごとにカスタムラベルとアイコン（PNG / JPG / SF Symbols）を設定できます。
 
 ---

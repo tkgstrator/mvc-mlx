@@ -6,7 +6,6 @@ import SwiftUI
 enum ActiveSheet: Identifiable {
     case addModel
     case editModel(VoiceModelProfile)
-    case fileConvert
     case diagnostics
     case baseModels
     case trainLoRA
@@ -15,7 +14,6 @@ enum ActiveSheet: Identifiable {
         switch self {
         case .addModel: return "addModel"
         case .editModel(let p): return "editModel-\(p.id.uuidString)"
-        case .fileConvert: return "fileConvert"
         case .diagnostics: return "diagnostics"
         case .baseModels: return "baseModels"
         case .trainLoRA: return "trainLoRA"
@@ -23,9 +21,11 @@ enum ActiveSheet: Identifiable {
     }
 }
 
-enum RootRoute {
-    case top
-    case settings
+enum RootRoute: String, CaseIterable, Identifiable {
+    case live = "ライブ"
+    case convert = "ファイル変換"
+    case settings = "設定"
+    var id: String { rawValue }
 }
 
 public struct FileConversionResult: Sendable {
@@ -37,7 +37,7 @@ public struct FileConversionResult: Sendable {
 
 @MainActor
 final class StudioViewModel: ObservableObject {
-    @Published var route: RootRoute = .top
+    @Published var route: RootRoute = .live
     @Published var activeSheet: ActiveSheet?
 
     @Published var weightsDirectory: String = UserDefaults.standard.string(forKey: "mvc.weightsDir") ?? ""
