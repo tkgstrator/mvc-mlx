@@ -134,7 +134,7 @@
 
 ### 2. モデル取得 → 仮想マイク導入 → LoRA 学習 → 音声変換
 1. **ベースモデルを取得**: **「設定」→「ベースモデル」** から Hugging Face ([`ultemica/mvc-mlx`](https://huggingface.co/ultemica/mvc-mlx)) のモデル（`.safetensors`）をダウンロード（カタログは [`models.json`](models.json) から自動同期）。
-2. **内蔵仮想マイクを導入（OBS / Discord / Zoom 直結）**: **「設定」→「Audio I/O」** から同梱の CoreAudio 仮想マイク（**`MVC-MLX Audio`**）を 1 クリックでインストール。BlackHole 等の外部アプリ不要で OBS や通話アプリのマイク入力に直接指定でき、ヘッドホンモニタも独立出力できます。
+2. **内蔵仮想マイクを導入（OBS / Discord / Zoom 直結）**: **「設定」→「Audio I/O」** から同梱の CoreAudio 仮想マイク（**`MVC-MLX Virtual Mic`**）を 1 クリックでインストール。BlackHole 等の外部アプリ不要で OBS や通話アプリのマイク入力に直接指定でき、ヘッドホンモニターも独立出力できます。
 3. **自分の声の LoRA を作成**: **「LoRA 学習」** から音声フォルダ（5〜30 分）を指定して開始 → 数分で学習が完了し、自動でボイス一覧に登録されます。
 4. **リアルタイム / ファイル変換**: **「ライブ」** タブでリアルタイム音声変換、**「ファイル変換」** タブで単体／フォルダ一括の 48 kHz 変換（`WAV 24-bit` / `WAV 16-bit` / `FLAC` / `M4A`）が行えます。
 

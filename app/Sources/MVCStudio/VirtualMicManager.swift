@@ -7,7 +7,7 @@ import Foundation
 /// directly select "MVC-MLX Audio" as a microphone without third-party drivers.
 public enum VirtualMicManager {
     public static let deviceUID = "com.mvcmlx.virtualmic.device"
-    public static let deviceName = "MVC-MLX Audio"
+    public static let deviceName = "MVC-MLX Virtual Mic"
     public static let driverBundleName = "MVCVirtualMic.driver"
     public static let halDirectoryPath = "/Library/Audio/Plug-Ins/HAL"
     public static let installedDriverPath = "\(halDirectoryPath)/\(driverBundleName)"

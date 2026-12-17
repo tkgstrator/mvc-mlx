@@ -72,7 +72,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             sectionHeader("Audio I/O")
 
-            settingRow("仮想マイク (MVC-MLX Audio)", vm.virtualMicMessage) {
+            settingRow("仮想マイク (MVC-MLX Virtual Mic)", vm.virtualMicMessage) {
                 HStack(spacing: 8) {
                     if vm.isVirtualMicActive {
                         StatusBadge(text: "有効", dotColor: ShadcnTheme.positive)

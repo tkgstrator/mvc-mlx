@@ -14,7 +14,7 @@
 // MARK: - Constants
 
 #define kPlugIn_BundleID            "com.mvcmlx.virtualmic.driver"
-#define kDevice_Name                "MVC-MLX Audio"
+#define kDevice_Name                "MVC-MLX Virtual Mic"
 #define kDevice_Manufacturer        "MVC-MLX"
 #define kDevice_UID                 "com.mvcmlx.virtualmic.device"
 #define kDevice_ModelUID            "com.mvcmlx.virtualmic.model"
