@@ -1,4 +1,6 @@
 import AVFoundation
+import AudioToolbox
+import CoreAudio
 import Foundation
 import MVCInference
 import UniformTypeIdentifiers
@@ -44,14 +46,20 @@ final class LiveAudioEngine: ObservableObject {
     @Published var liveRTF: Double = 0
     @Published var inputWave: [Float] = Array(repeating: 0, count: 128)
     @Published var outputWave: [Float] = Array(repeating: 0, count: 128)
-    @Published var monitorGain: Float = 1.0 {
-        didSet { playerNode.volume = monitorGain }
+    @Published var monitorGain: Float = 0.8 {
+        didSet { monitorPlayer.volume = monitorGain }
+    }
+    @Published var outputGain: Float = 1.0 {
+        didSet { outputPlayer.volume = outputGain }
     }
     @Published var lastError: String?
     var onChunkLatency: ((Double) -> Void)?
 
-    private let audioEngine = AVAudioEngine()
-    private let playerNode = AVAudioPlayerNode()
+    private var inputEngine = AVAudioEngine()
+    private var outputEngine = AVAudioEngine()
+    private var outputPlayer = AVAudioPlayerNode()
+    private var monitorEngine: AVAudioEngine?
+    private var monitorPlayer = AVAudioPlayerNode()
     private var outputFormat: AVAudioFormat?
     private var pending16k: [Float] = []
     private var inflight = false
@@ -61,11 +69,37 @@ final class LiveAudioEngine: ObservableObject {
 
     private var filePlayer: AVAudioPlayer?
 
-    func start(engine: MVCEngine) {
+    private static func bindDevice(_ deviceID: AudioDeviceID, to audioUnit: AudioUnit?) throws {
+        guard deviceID != 0, let au = audioUnit else { return }
+        var dev = deviceID
+        let status = AudioUnitSetProperty(
+            au,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &dev,
+            UInt32(MemoryLayout<AudioDeviceID>.size)
+        )
+        guard status == noErr else {
+            throw NSError(
+                domain: NSOSStatusErrorDomain,
+                code: Int(status),
+                userInfo: [NSLocalizedDescriptionKey: "オーディオデバイスの設定に失敗しました (OSStatus \(status))"]
+            )
+        }
+    }
+
+    func start(
+        engine: MVCEngine,
+        inputDeviceID: AudioDeviceID = 0,
+        outputDeviceID: AudioDeviceID = 0,
+        monitorDeviceID: AudioDeviceID = 0,
+        monitorEnabled: Bool = false
+    ) {
         guard !isRunning else { return }
         let snap = engine.snapshot()
         guard snap.isLoaded else {
-            lastError = "モデルが未ロードです。ベースモデルを取得または追加してください。"
+            lastError = "モデルが未ロードです。"
             return
         }
         self.mvcEngine = engine
@@ -76,37 +110,76 @@ final class LiveAudioEngine: ObservableObject {
 
         do {
             engine.reset()
-            let inputNode = audioEngine.inputNode
+
+            // 1. Dedicated Input Engine bound to selected microphone
+            inputEngine = AVAudioEngine()
+            let inputNode = inputEngine.inputNode
+            try Self.bindDevice(inputDeviceID, to: inputNode.audioUnit)
             let hwFormat = inputNode.outputFormat(forBus: 0)
             guard hwFormat.sampleRate > 0 else {
                 lastError = "有効なマイク入力デバイスが見つかりません。"
                 return
             }
 
-            let outFmt = AVAudioFormat(standardFormatWithSampleRate: Double(outSampleRate), channels: 1)!
-            self.outputFormat = outFmt
-            if !audioEngine.attachedNodes.contains(playerNode) {
-                audioEngine.attach(playerNode)
+            // 2. Dedicated 48 kHz Stereo Output Engine bound to selected output (e.g. MVC-MLX Audio)
+            outputEngine = AVAudioEngine()
+            outputPlayer = AVAudioPlayerNode()
+            try Self.bindDevice(outputDeviceID, to: outputEngine.outputNode.audioUnit)
+            guard let outFmt = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: Double(outSampleRate),
+                channels: 2,
+                interleaved: false
+            ) else {
+                lastError = "出力フォーマットの初期化に失敗しました。"
+                return
             }
-            audioEngine.connect(playerNode, to: audioEngine.mainMixerNode, format: outFmt)
-            playerNode.volume = monitorGain
+            self.outputFormat = outFmt
+            outputEngine.attach(outputPlayer)
+            outputEngine.connect(outputPlayer, to: outputEngine.mainMixerNode, format: outFmt)
+            outputPlayer.volume = outputGain
+
+            // 3. Optional independent headphone Monitor Engine (avoids feedback into OBS/virtual mic)
+            monitorEngine = nil
+            if monitorEnabled && monitorDeviceID != 0 && monitorDeviceID != outputDeviceID {
+                let mEng = AVAudioEngine()
+                let mPlayer = AVAudioPlayerNode()
+                try Self.bindDevice(monitorDeviceID, to: mEng.outputNode.audioUnit)
+                mEng.attach(mPlayer)
+                mEng.connect(mPlayer, to: mEng.mainMixerNode, format: outFmt)
+                mPlayer.volume = monitorGain
+                mEng.prepare()
+                try mEng.start()
+                mPlayer.play()
+                self.monitorEngine = mEng
+                self.monitorPlayer = mPlayer
+            }
 
             inputNode.removeTap(onBus: 0)
             let hwSr = hwFormat.sampleRate
+            let hwCh = Int(hwFormat.channelCount)
             inputNode.installTap(onBus: 0, bufferSize: 1024, format: hwFormat) { [weak self] buffer, _ in
-                guard let ch = buffer.floatChannelData?[0] else { return }
+                guard let chData = buffer.floatChannelData else { return }
                 let count = Int(buffer.frameLength)
                 guard count > 0 else { return }
-                let mono = Array(UnsafeBufferPointer(start: ch, count: count))
+                var mono = [Float](repeating: 0, count: count)
+                let scale = 1.0 / Float(max(1, hwCh))
+                for c in 0..<max(1, hwCh) {
+                    let ptr = chData[c]
+                    for i in 0..<count { mono[i] += ptr[i] * scale }
+                }
                 let pcm16 = Self.resampleLinear(mono, from: hwSr, to: Double(MVCConstants.inSR))
                 Task { @MainActor [weak self] in
                     self?.enqueueInput(pcm16)
                 }
             }
 
-            audioEngine.prepare()
-            try audioEngine.start()
-            playerNode.play()
+            outputEngine.prepare()
+            try outputEngine.start()
+            outputPlayer.play()
+
+            inputEngine.prepare()
+            try inputEngine.start()
             isRunning = true
         } catch {
             lastError = error.localizedDescription
@@ -115,9 +188,13 @@ final class LiveAudioEngine: ObservableObject {
     }
 
     func stop() {
-        audioEngine.inputNode.removeTap(onBus: 0)
-        playerNode.stop()
-        audioEngine.stop()
+        inputEngine.inputNode.removeTap(onBus: 0)
+        inputEngine.stop()
+        outputPlayer.stop()
+        outputEngine.stop()
+        monitorPlayer.stop()
+        monitorEngine?.stop()
+        monitorEngine = nil
         pending16k.removeAll()
         inflight = false
         isRunning = false
@@ -159,12 +236,19 @@ final class LiveAudioEngine: ObservableObject {
         guard isRunning, let fmt = outputFormat, !samples.isEmpty else { return }
         guard let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
         buf.frameLength = AVAudioFrameCount(samples.count)
-        if let dst = buf.floatChannelData?[0] {
+        let chCount = Int(fmt.channelCount)
+        if let chData = buf.floatChannelData {
             samples.withUnsafeBufferPointer { src in
-                dst.update(from: src.baseAddress!, count: samples.count)
+                guard let base = src.baseAddress else { return }
+                for c in 0..<chCount {
+                    chData[c].update(from: base, count: samples.count)
+                }
             }
         }
-        playerNode.scheduleBuffer(buf, completionHandler: nil)
+        outputPlayer.scheduleBuffer(buf, completionHandler: nil)
+        if monitorEngine != nil {
+            monitorPlayer.scheduleBuffer(buf, completionHandler: nil)
+        }
     }
 
     func playAudioFile(url: URL) {

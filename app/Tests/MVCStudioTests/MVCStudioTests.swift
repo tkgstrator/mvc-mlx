@@ -1,5 +1,7 @@
 import AppKit
 import AVFoundation
+import CoreAudio
+import Darwin
 import MVCInference
 import SwiftUI
 import XCTest
@@ -174,6 +176,39 @@ final class MVCStudioTests: XCTestCase {
         XCTAssertEqual(discovered.count, AudioExportFormat.allCases.count)
     }
 
+    func testVirtualMicDriverBundleAndLoopbackIO() throws {
+        guard let driverURL = VirtualMicManager.bundledDriverURL else {
+            XCTFail("MVCVirtualMic.driver was not bundled into MVCStudio.app/Contents/Library/Audio/")
+            return
+        }
+        let binaryURL = driverURL.appendingPathComponent("Contents/MacOS/MVCVirtualMic")
+        let plistURL = driverURL.appendingPathComponent("Contents/Info.plist")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: binaryURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: plistURL.path))
+
+        // Verify Info.plist registers kAudioServerPlugInTypeUUID factory
+        let plistData = try Data(contentsOf: plistURL)
+        let plist = try PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any]
+        let factories = plist?["CFPlugInFactories"] as? [String: String]
+        XCTAssertEqual(factories?["7A8B1C42-3E94-4D6F-A921-5C4E8B2F1D01"], "MVCVirtualMic_Create")
+
+        guard let handle = dlopen(binaryURL.path, RTLD_NOW | RTLD_LOCAL) else {
+            let err = dlerror().map { String(cString: $0) } ?? "unknown"
+            XCTFail("dlopen failed: \(err)")
+            return
+        }
+        defer { dlclose(handle) }
+
+        XCTAssertNotNil(dlsym(handle, "MVCVirtualMic_Create"), "Missing MVCVirtualMic_Create factory symbol")
+        guard let selfTestSym = dlsym(handle, "MVCVirtualMic_SelfTest") else {
+            XCTFail("Missing MVCVirtualMic_SelfTest symbol")
+            return
+        }
+        typealias SelfTestFn = @convention(c) () -> OSStatus
+        let runSelfTest = unsafeBitCast(selfTestSym, to: SelfTestFn.self)
+        XCTAssertEqual(runSelfTest(), noErr, "MVCVirtualMic CoreAudio HAL loopback self-test failed")
+    }
+
     @MainActor
     func testExportScreenshotsIfRequested() throws {
         guard let outPath = ProcessInfo.processInfo.environment["MVC_EXPORT_SCREENSHOTS_DIR"], !outPath.isEmpty else {
@@ -204,11 +239,16 @@ final class MVCStudioTests: XCTestCase {
         vm.targetHz = 270.0
         vm.noiseGateDb = -60.0
         vm.devices = [
-            AudioDeviceInfo(id: 101, name: "Studio USB Microphone", hasInput: true, hasOutput: false),
-            AudioDeviceInfo(id: 202, name: "BlackHole 2ch (Virtual Output)", hasInput: false, hasOutput: true),
+            AudioDeviceInfo(id: 101, uid: "usb-mic", name: "Studio USB Microphone", hasInput: true, hasOutput: false),
+            AudioDeviceInfo(id: 202, uid: VirtualMicManager.deviceUID, name: VirtualMicManager.deviceName, hasInput: true, hasOutput: true),
+            AudioDeviceInfo(id: 303, uid: "headphones", name: "Mac Studio Headphones", hasInput: false, hasOutput: true),
         ]
         vm.selectedInputDeviceID = 101
         vm.selectedOutputDeviceID = 202
+        vm.selectedMonitorDeviceID = 303
+        vm.monitorEnabled = true
+        vm.isVirtualMicInstalled = true
+        vm.isVirtualMicActive = true
         vm.profiles = [
             VoiceModelProfile(
                 serverKey: "narrator_lora",
@@ -377,6 +417,10 @@ final class MVCStudioTests: XCTestCase {
             "content_student_v3": .installed(sizeMB: 36.0),
             "rmvpe_student": .downloading(progress: 0.68, writtenMB: 4.1, totalMB: 6.0),
         ]
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .audio), size: CGSize(width: 760, height: 440), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-settings-audio-light.png"))
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .audio), size: CGSize(width: 760, height: 440), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-settings-audio-dark.png"))
         try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .models), size: CGSize(width: 760, height: 440), scheme: .light,
                       to: outDir.appendingPathComponent("screenshot-settings-models-light.png"))
         try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .models), size: CGSize(width: 760, height: 440), scheme: .dark,

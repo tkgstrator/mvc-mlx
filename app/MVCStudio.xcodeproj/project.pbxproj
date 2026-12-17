@@ -19,6 +19,7 @@
 		A1000000000000000000007B /* MVCStudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000007A /* MVCStudioTests.swift */; };
 		A100000000000000000001F5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A100000000000000000001F4 /* Assets.xcassets */; };
 		A10000000000000000000191 /* ModelDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000190 /* ModelDownloader.swift */; };
+		A10000000000000000000193 /* VirtualMicManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000192 /* VirtualMicManager.swift */; };
 		A10000000000000000000401 /* MVCInference in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000402 /* MVCInference */; };
 		A10000000000000000000403 /* MVCInference in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000404 /* MVCInference */; };
 /* End PBXBuildFile section */
@@ -49,6 +50,7 @@
 		A100000000000000000001F7 /* MVCStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MVCStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A100000000000000000001F8 /* MVCStudioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MVCStudioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000190 /* ModelDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloader.swift; sourceTree = "<group>"; };
+		A10000000000000000000192 /* VirtualMicManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMicManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -94,6 +96,7 @@
 				A10000000000000000000074 /* StudioViewModel.swift */,
 				A10000000000000000000076 /* Theme.swift */,
 				A10000000000000000000078 /* TopView.swift */,
+				A10000000000000000000192 /* VirtualMicManager.swift */,
 			);
 			path = Sources/MVCStudio;
 			sourceTree = "<group>";
@@ -134,6 +137,7 @@
 				A100000000000000000002BC /* Sources */,
 				A100000000000000000002BD /* Frameworks */,
 				A100000000000000000002BE /* Resources */,
+				A100000000000000000002C1 /* Build MVCVirtualMic.driver */,
 			);
 			buildRules = (
 			);
@@ -216,6 +220,26 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		A100000000000000000002C1 /* Build MVCVirtualMic.driver */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/VirtualMicDriver/MVCVirtualMic.c",
+				"$(SRCROOT)/VirtualMicDriver/Info.plist",
+			);
+			name = "Build MVCVirtualMic.driver";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\nDRV_DIR=\"${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/Audio/MVCVirtualMic.driver\"\nmkdir -p \"${DRV_DIR}/Contents/MacOS\"\ncp \"${SRCROOT}/VirtualMicDriver/Info.plist\" \"${DRV_DIR}/Contents/Info.plist\"\nxcrun clang -Wall -Wextra -Werror -arch arm64 -mmacosx-version-min=14.0 -bundle -O2 -framework CoreAudio -framework CoreFoundation \"${SRCROOT}/VirtualMicDriver/MVCVirtualMic.c\" -o \"${DRV_DIR}/Contents/MacOS/MVCVirtualMic\"\ncodesign --force --sign - \"${DRV_DIR}\" 2>/dev/null || true\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A100000000000000000002BC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -231,6 +255,7 @@
 				A10000000000000000000075 /* StudioViewModel.swift in Sources */,
 				A10000000000000000000077 /* Theme.swift in Sources */,
 				A10000000000000000000079 /* TopView.swift in Sources */,
+				A10000000000000000000193 /* VirtualMicManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -72,6 +72,25 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             sectionHeader("Audio I/O")
 
+            settingRow("仮想マイク (MVC-MLX Audio)", vm.virtualMicMessage) {
+                HStack(spacing: 8) {
+                    if vm.isVirtualMicActive {
+                        StatusBadge(text: "有効", dotColor: ShadcnTheme.positive)
+                        Button("削除") { vm.uninstallVirtualMic() }
+                            .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
+                    } else if vm.isVirtualMicInstalled {
+                        StatusBadge(text: "導入済み", dotColor: ShadcnTheme.warning)
+                        Button("再導入") { vm.installVirtualMic() }
+                            .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                        Button("削除") { vm.uninstallVirtualMic() }
+                            .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
+                    } else {
+                        Button("インストール") { vm.installVirtualMic() }
+                            .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
+                    }
+                }
+            }
+
             settingRow("入力デバイス") {
                 Picker("", selection: $vm.selectedInputDeviceID) {
                     ForEach(vm.inputDevices) { dev in
@@ -92,12 +111,29 @@ struct SettingsView: View {
                 .frame(width: 220)
             }
 
+            settingRow("モニタ出力") {
+                HStack(spacing: 10) {
+                    Toggle("", isOn: $vm.monitorEnabled)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                    Picker("", selection: $vm.selectedMonitorDeviceID) {
+                        ForEach(vm.outputDevices.filter { $0.uid != VirtualMicManager.deviceUID }) { dev in
+                            Text(dev.name).tag(dev.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 180)
+                    .disabled(!vm.monitorEnabled)
+                }
+            }
+
             settingRow("モニタ音量", String(format: "%.0f%%", vm.audio.monitorGain * 100)) {
                 Slider(value: Binding(
                     get: { Double(vm.audio.monitorGain) },
                     set: { vm.audio.monitorGain = Float($0) }
                 ), in: 0...1.5)
                 .frame(width: 180)
+                .disabled(!vm.monitorEnabled)
             }
 
             settingRow("デバイス一覧") {

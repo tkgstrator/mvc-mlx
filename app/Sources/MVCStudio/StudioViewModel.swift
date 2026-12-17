@@ -48,6 +48,11 @@ final class StudioViewModel: ObservableObject {
     @Published var devices: [AudioDeviceInfo] = []
     @Published var selectedInputDeviceID: UInt32 = 0
     @Published var selectedOutputDeviceID: UInt32 = 0
+    @Published var selectedMonitorDeviceID: UInt32 = 0
+    @Published var monitorEnabled: Bool = false
+    @Published var isVirtualMicInstalled: Bool = false
+    @Published var isVirtualMicActive: Bool = false
+    @Published var virtualMicMessage: String?
 
     // Live DSP controls
     @Published var pitchSemitones: Double = 0.0
@@ -138,11 +143,83 @@ final class StudioViewModel: ObservableObject {
 
     func refreshDevices() {
         devices = AudioDeviceManager.listDevices()
-        if selectedInputDeviceID == 0, let firstIn = inputDevices.first {
-            selectedInputDeviceID = firstIn.id
+        isVirtualMicInstalled = VirtualMicManager.isInstalledOnDisk
+        let vmic = VirtualMicManager.activeDevice(in: devices)
+        isVirtualMicActive = (vmic != nil)
+
+        // Avoid selecting our own virtual mic as the input microphone (prevents feedback loop)
+        let validInputs = inputDevices.filter { $0.uid != VirtualMicManager.deviceUID }
+        if selectedInputDeviceID == 0 || !inputDevices.contains(where: { $0.id == selectedInputDeviceID }) {
+            let defIn = AudioDeviceManager.defaultDeviceID(isInput: true)
+            if let defDev = validInputs.first(where: { $0.id == defIn }) {
+                selectedInputDeviceID = defDev.id
+            } else if let firstIn = validInputs.first ?? inputDevices.first {
+                selectedInputDeviceID = firstIn.id
+            }
         }
-        if selectedOutputDeviceID == 0, let firstOut = outputDevices.first {
-            selectedOutputDeviceID = firstOut.id
+
+        // Prefer MVC-MLX Audio as default output when installed so OBS/Discord receive audio directly
+        if selectedOutputDeviceID == 0 || !outputDevices.contains(where: { $0.id == selectedOutputDeviceID }) {
+            if let vmic {
+                selectedOutputDeviceID = vmic.id
+            } else {
+                let defOut = AudioDeviceManager.defaultDeviceID(isInput: false)
+                if let defDev = outputDevices.first(where: { $0.id == defOut }) {
+                    selectedOutputDeviceID = defDev.id
+                } else if let firstOut = outputDevices.first {
+                    selectedOutputDeviceID = firstOut.id
+                }
+            }
+        }
+
+        // Default monitor output to physical system output (never the virtual mic)
+        let physicalOutputs = outputDevices.filter { $0.uid != VirtualMicManager.deviceUID }
+        if selectedMonitorDeviceID == 0 || !physicalOutputs.contains(where: { $0.id == selectedMonitorDeviceID }) {
+            let defOut = AudioDeviceManager.defaultDeviceID(isInput: false)
+            if let defDev = physicalOutputs.first(where: { $0.id == defOut }) {
+                selectedMonitorDeviceID = defDev.id
+            } else if let firstPhys = physicalOutputs.first {
+                selectedMonitorDeviceID = firstPhys.id
+            }
+        }
+    }
+
+    func installVirtualMic() {
+        virtualMicMessage = nil
+        do {
+            try VirtualMicManager.install()
+            virtualMicMessage = "インストール完了 — オーディオを再認識中…"
+            appendLog("Installed MVCVirtualMic.driver into /Library/Audio/Plug-Ins/HAL/")
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard let self else { return }
+                self.refreshDevices()
+                if let vmic = VirtualMicManager.activeDevice(in: self.devices) {
+                    self.selectedOutputDeviceID = vmic.id
+                    self.virtualMicMessage = nil
+                } else {
+                    self.virtualMicMessage = "インストール済み（認識しない場合は「再スキャン」を押してください）"
+                }
+            }
+        } catch {
+            virtualMicMessage = error.localizedDescription
+            appendLog("Virtual mic install error: \(error.localizedDescription)")
+        }
+    }
+
+    func uninstallVirtualMic() {
+        virtualMicMessage = nil
+        if audio.isRunning { audio.stop() }
+        do {
+            try VirtualMicManager.uninstall()
+            appendLog("Uninstalled MVCVirtualMic.driver")
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                self?.refreshDevices()
+            }
+        } catch {
+            virtualMicMessage = error.localizedDescription
+            appendLog("Virtual mic uninstall error: \(error.localizedDescription)")
         }
     }
 
@@ -329,10 +406,16 @@ final class StudioViewModel: ObservableObject {
     func toggleLiveMic() {
         if audio.isRunning {
             audio.stop()
-            statusNote = "Live VC stopped"
+            statusNote = "停止"
         } else {
-            audio.start(engine: engine)
-            statusNote = audio.isRunning ? "Live VC active (Pure Swift MLX 48 kHz)" : (audio.lastError ?? "Mic failed")
+            audio.start(
+                engine: engine,
+                inputDeviceID: selectedInputDeviceID,
+                outputDeviceID: selectedOutputDeviceID,
+                monitorDeviceID: selectedMonitorDeviceID,
+                monitorEnabled: monitorEnabled
+            )
+            statusNote = audio.isRunning ? "稼働中" : (audio.lastError ?? "マイク起動失敗")
         }
     }
 
