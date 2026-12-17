@@ -417,9 +417,9 @@ final class MVCStudioTests: XCTestCase {
             "content_student_v3": .installed(sizeMB: 36.0),
             "rmvpe_student": .downloading(progress: 0.68, writtenMB: 4.1, totalMB: 6.0),
         ]
-        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .audio), size: CGSize(width: 760, height: 440), scheme: .light,
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .audio), size: CGSize(width: 760, height: 470), scheme: .light,
                       to: outDir.appendingPathComponent("screenshot-settings-audio-light.png"))
-        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .audio), size: CGSize(width: 760, height: 440), scheme: .dark,
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .audio), size: CGSize(width: 760, height: 470), scheme: .dark,
                       to: outDir.appendingPathComponent("screenshot-settings-audio-dark.png"))
         try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .models), size: CGSize(width: 760, height: 440), scheme: .light,
                       to: outDir.appendingPathComponent("screenshot-settings-models-light.png"))

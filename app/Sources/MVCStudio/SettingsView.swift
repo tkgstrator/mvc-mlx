@@ -113,24 +113,25 @@ struct SettingsView: View {
                 .frame(width: 230, alignment: .trailing)
             }
 
-            settingRow("モニタ出力") {
-                HStack(spacing: 10) {
-                    Toggle("", isOn: $vm.monitorEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                    Picker("", selection: $vm.selectedMonitorDeviceID) {
-                        ForEach(vm.outputDevices.filter { $0.uid != VirtualMicManager.deviceUID }) { dev in
-                            Text(dev.name).tag(dev.id)
-                        }
-                    }
+            settingRow("モニター出力") {
+                Toggle("", isOn: $vm.monitorEnabled)
+                    .toggleStyle(.switch)
                     .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 230, alignment: .trailing)
-                    .disabled(!vm.monitorEnabled)
-                }
             }
 
-            settingRow("モニタ音量", String(format: "%.0f%%", vm.audio.monitorGain * 100)) {
+            settingRow("モニター出力デバイス") {
+                Picker("", selection: $vm.selectedMonitorDeviceID) {
+                    ForEach(vm.outputDevices.filter { $0.uid != VirtualMicManager.deviceUID }) { dev in
+                        Text(dev.name).tag(dev.id)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 230, alignment: .trailing)
+                .disabled(!vm.monitorEnabled)
+            }
+
+            settingRow("モニター音量", String(format: "%.0f%%", vm.audio.monitorGain * 100)) {
                 Slider(value: Binding(
                     get: { Double(vm.audio.monitorGain) },
                     set: { vm.audio.monitorGain = Float($0) }
