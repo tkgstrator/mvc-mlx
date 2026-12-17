@@ -71,8 +71,6 @@ struct RootShellView: View {
                 AddEditModelSheet(vm: vm, existing: nil)
             case .editModel(let profile):
                 AddEditModelSheet(vm: vm, existing: profile)
-            case .baseModels:
-                BaseModelsSheet(vm: vm, downloader: vm.downloader)
             case .trainLoRA:
                 LoRATrainSheet(vm: vm)
             }

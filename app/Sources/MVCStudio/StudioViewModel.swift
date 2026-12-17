@@ -6,14 +6,12 @@ import SwiftUI
 enum ActiveSheet: Identifiable {
     case addModel
     case editModel(VoiceModelProfile)
-    case baseModels
     case trainLoRA
 
     var id: String {
         switch self {
         case .addModel: return "addModel"
         case .editModel(let p): return "editModel-\(p.id.uuidString)"
-        case .baseModels: return "baseModels"
         case .trainLoRA: return "trainLoRA"
         }
     }
@@ -57,7 +55,6 @@ final class StudioViewModel: ObservableObject {
     @Published var noiseGateDb: Double = -60.0
 
     // File & Batch conversion state
-    @Published var convertMode: MVCConvertMode = .offline
     @Published var exportFormat: AudioExportFormat = .wav24
     @Published var selectedFileURL: URL?
     @Published var convertedResult: FileConversionResult?
@@ -409,14 +406,13 @@ final class StudioViewModel: ObservableObject {
         guard let url = selectedFileURL else { return }
         isConverting = true
         statusNote = "変換中…"
-        let mode = convertMode
         let eng = engine
 
         Task.detached(priority: .userInitiated) {
             do {
                 let pcm16k = try LiveAudioEngine.loadAs16kMonoPCM(url: url)
                 let durMs = max(1.0, Double(pcm16k.count) * 1000.0 / Double(MVCConstants.inSR))
-                let (out48k, computeMs) = eng.convertUtterance(pcm16k, mode: mode)
+                let (out48k, computeMs) = eng.convertUtterance(pcm16k, mode: .offline)
                 let wavData = LiveAudioEngine.encodeWavPcm16(out48k, sampleRate: MVCConstants.outSR)
                 let res = FileConversionResult(
                     samples: out48k,
@@ -429,7 +425,7 @@ final class StudioViewModel: ObservableObject {
                     self?.isConverting = false
                     self?.convertedResult = res
                     self?.statusNote = String(format: "%.0f ms · %.1f× RT", res.computeMs, res.rtf > 0 ? 1.0 / res.rtf : 0)
-                    self?.appendLog("Converted \(url.lastPathComponent) [\(mode.rawValue)] in \(String(format: "%.1f", res.computeMs)) ms")
+                    self?.appendLog("Converted \(url.lastPathComponent) in \(String(format: "%.1f", res.computeMs)) ms")
                 }
             } catch {
                 await MainActor.run { [weak self] in
@@ -448,7 +444,6 @@ final class StudioViewModel: ObservableObject {
               isEngineLoaded,
               !isConverting else { return }
         let files = batchDiscoveredFiles
-        let mode = convertMode
         let format = exportFormat
         let eng = engine
 
@@ -492,7 +487,7 @@ final class StudioViewModel: ObservableObject {
                 }
                 do {
                     let pcm16k = try LiveAudioEngine.loadAs16kMonoPCM(url: src)
-                    let (out48k, _) = eng.convertUtterance(pcm16k, mode: mode)
+                    let (out48k, _) = eng.convertUtterance(pcm16k, mode: .offline)
                     try LiveAudioEngine.writeAudioFile(out48k, sampleRate: MVCConstants.outSR, format: format, to: dst)
                     succeeded += 1
                 } catch {

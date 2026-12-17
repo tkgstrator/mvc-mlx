@@ -3,9 +3,9 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
     case audio = "Audio I/O"
-    case engine = "Engine"
-    case models = "モデル"
+    case models = "ベースモデル"
     case diagnostics = "診断"
+    case about = "バージョン情報"
     var id: String { rawValue }
 }
 
@@ -46,12 +46,12 @@ struct SettingsView: View {
                     switch section {
                     case .audio:
                         audioSettings
-                    case .engine:
-                        engineSettings
                     case .models:
-                        modelsSettings
+                        InlineBaseModelsSection(vm: vm, downloader: vm.downloader)
                     case .diagnostics:
                         diagnosticsSettings
+                    case .about:
+                        aboutSettings
                     }
                 }
                 .padding(22)
@@ -101,102 +101,6 @@ struct SettingsView: View {
         }
     }
 
-    private var engineSettings: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sectionHeader("Engine")
-
-            settingRow("状態", vm.isEngineLoaded ? "Ready" : "未読込") {
-                Button(vm.isLoadingEngine ? "読込中…" : "再読込") {
-                    vm.loadEngineIfAvailable()
-                }
-                .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
-                .disabled(vm.isLoadingEngine)
-            }
-
-            settingRow("Target F0", "\(Int(vm.targetHz)) Hz") {
-                Slider(value: $vm.targetHz, in: 90...420, step: 5) { editing in
-                    if !editing { vm.applyConfig() }
-                }
-                .frame(width: 180)
-            }
-
-            settingRow("Noise Gate", "\(Int(vm.noiseGateDb)) dB") {
-                Slider(value: $vm.noiseGateDb, in: -80...(-15), step: 1) { editing in
-                    if !editing { vm.applyConfig() }
-                }
-                .frame(width: 180)
-            }
-
-            settingRow("バッファ") {
-                Button("Reset") { vm.resetBuffers() }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-            }
-        }
-    }
-
-    private var modelsSettings: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            sectionHeader("モデル")
-
-            settingRow("モデルフォルダ", vm.weightsDirectory.isEmpty ? "未指定" : vm.weightsDirectory) {
-                HStack(spacing: 6) {
-                    Button("Finder で開く") {
-                        NSWorkspace.shared.open(vm.downloader.weightsDirectory)
-                    }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-                    Button("変更…") {
-                        let p = NSOpenPanel()
-                        p.canChooseFiles = false
-                        p.canChooseDirectories = true
-                        if p.runModal() == .OK, let u = p.url {
-                            vm.weightsDirectory = u.path
-                            vm.persistSettings()
-                        }
-                    }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-                }
-            }
-
-            settingRow("標準モデル") {
-                Button("ダウンロード…") { vm.activeSheet = .baseModels }
-                    .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
-            }
-
-            HStack {
-                Text("登録済みプロファイル (\(vm.profiles.count))")
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Button("＋ モデルを追加…") { vm.activeSheet = .addModel }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-            }
-            .padding(.top, 16)
-            .padding(.bottom, 8)
-
-            ForEach(vm.profiles) { profile in
-                HStack(spacing: 10) {
-                    VoiceAvatarView(
-                        icon: profile.icon,
-                        iconURL: vm.profileStore.iconURL(for: profile.icon),
-                        size: 30
-                    )
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(profile.label).font(.system(size: 12.5, weight: .medium))
-                        Text("\(profile.serverKey) · \(profile.archBadge) · \(Int(profile.targetHz)) Hz")
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                    }
-                    Spacer()
-                    Button("編集") { vm.activeSheet = .editModel(profile) }
-                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-                    Button("削除") { vm.deleteProfile(profile) }
-                        .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
-                }
-                .padding(.vertical, 8)
-                Divider().overlay(ShadcnTheme.border(scheme))
-            }
-        }
-    }
-
     private var diagnosticsSettings: some View {
         VStack(alignment: .leading, spacing: 14) {
             sectionHeader("診断")
@@ -235,6 +139,64 @@ struct SettingsView: View {
 
                 Button("バッファ Reset") { vm.resetBuffers() }
                     .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+            }
+        }
+    }
+
+    private var aboutSettings: some View {
+        let shortVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.0"
+        let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                if let appIcon = NSImage(named: NSImage.applicationIconName) {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("MVC-MLX")
+                        .font(.system(size: 16, weight: .semibold))
+                    Text("Version \(shortVersion) (\(buildNumber))")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                }
+                Spacer()
+            }
+            .padding(.bottom, 16)
+
+            Divider().overlay(ShadcnTheme.border(scheme))
+
+            settingRow("ランタイム") {
+                Text("Swift · mlx-swift")
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+            }
+
+            settingRow("ライセンス") {
+                Text("MIT License")
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+            }
+
+            settingRow("GitHub") {
+                Button("tkgstrator/mvc-mlx") {
+                    if let url = URL(string: "https://github.com/tkgstrator/mvc-mlx") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+            }
+
+            settingRow("Hugging Face") {
+                Button("ultemica/mvc-mlx") {
+                    if let url = URL(string: "https://huggingface.co/ultemica/mvc-mlx") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
             }
         }
     }
@@ -283,5 +245,120 @@ struct SettingsView: View {
             .padding(.vertical, 11)
             Divider().overlay(ShadcnTheme.border(scheme))
         }
+    }
+}
+
+/// Inline base model downloader embedded directly inside Settings (Zero Box-in-Box).
+private struct InlineBaseModelsSection: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var vm: StudioViewModel
+    @ObservedObject var downloader: ModelDownloadManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("ベースモデル")
+                    .font(.system(size: 15, weight: .semibold))
+                Spacer()
+                Button(downloader.isSyncingManifest ? "同期中…" : "更新") {
+                    Task { await downloader.refreshManifest() }
+                }
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                .disabled(downloader.isSyncingManifest)
+
+                Button("すべて取得") { downloader.downloadAllMissing() }
+                    .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
+            }
+
+            Divider().overlay(ShadcnTheme.border(scheme))
+
+            VStack(spacing: 0) {
+                ForEach(downloader.items) { spec in
+                    modelRow(spec)
+                    Divider().overlay(ShadcnTheme.border(scheme))
+                }
+            }
+
+            HStack(spacing: 8) {
+                Text("保存先")
+                    .font(.system(size: 12, weight: .medium))
+                Text(vm.weightsDirectory.isEmpty ? downloader.weightsDirectory.path : vm.weightsDirectory)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Button("Finder") { NSWorkspace.shared.open(downloader.weightsDirectory) }
+                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                Button("変更…") {
+                    let p = NSOpenPanel()
+                    p.canChooseFiles = false
+                    p.canChooseDirectories = true
+                    if p.runModal() == .OK, let u = p.url {
+                        vm.weightsDirectory = u.path
+                        vm.persistSettings()
+                    }
+                }
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                Button(vm.isLoadingEngine ? "読込中…" : "再読込") {
+                    vm.loadEngineIfAvailable()
+                }
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                .disabled(vm.isLoadingEngine)
+            }
+        }
+        .task {
+            downloader.refreshInstalledStates()
+            await downloader.refreshManifest()
+        }
+    }
+
+    @ViewBuilder
+    private func modelRow(_ spec: BaseModelSpec) -> some View {
+        let state = downloader.states[spec.id] ?? .notInstalled
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(spec.name).font(.system(size: 12.5, weight: .semibold))
+                        Text(spec.sizeHint)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                    }
+                    Text(spec.filename)
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                        .lineLimit(1)
+                }
+                Spacer()
+
+                switch state {
+                case .installed(let mb):
+                    StatusBadge(text: String(format: "%.1f MB", mb), dotColor: ShadcnTheme.positive)
+                    Button("再取得") { downloader.download(spec) }
+                        .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
+                case .downloading:
+                    Button("中止") { downloader.cancel(itemID: spec.id) }
+                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                case .notInstalled, .failed:
+                    Button("ダウンロード") { downloader.download(spec) }
+                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                }
+            }
+
+            if case .downloading(let prog, let w, let t) = state {
+                HStack(spacing: 8) {
+                    ProgressView(value: prog).progressViewStyle(.linear)
+                    Text(t > 0 ? String(format: "%.1f / %.1f MB", w, t) : String(format: "%.1f MB", w))
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                }
+            } else if case .failed(let msg) = state {
+                Text(msg)
+                    .font(.system(size: 11))
+                    .foregroundStyle(ShadcnTheme.destructive)
+            }
+        }
+        .padding(.vertical, 10)
     }
 }

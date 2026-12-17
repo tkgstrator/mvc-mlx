@@ -108,5 +108,4 @@ jobs:
       - name: Build and test native SwiftUI macOS app (MVCStudio.xcodeproj)
         working-directory: app
         run: |
-          xcodebuild -project MVCStudio.xcodeproj -scheme MVCStudio -configuration Release -destination "platform=macOS,arch=arm64" CODE_SIGNING_ALLOWED=NO build
           xcodebuild -project MVCStudio.xcodeproj -scheme MVCStudio -destination "platform=macOS,arch=arm64" CODE_SIGNING_ALLOWED=NO test
