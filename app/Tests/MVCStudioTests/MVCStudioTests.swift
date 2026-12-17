@@ -369,5 +369,21 @@ final class MVCStudioTests: XCTestCase {
                       to: outDir.appendingPathComponent("screenshot-edit-light.png"))
         try renderPNG(AddEditModelSheet(vm: vm, existing: vm.profiles.first), size: CGSize(width: 480, height: 420), scheme: .dark,
                       to: outDir.appendingPathComponent("screenshot-edit-dark.png"))
+
+        // Settings screenshots (Base Models + About)
+        vm.weightsDirectory = "/Users/studio/Library/Application Support/MVCStudio/weights"
+        vm.downloader.states = [
+            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "content_student_v3": .installed(sizeMB: 36.0),
+            "rmvpe_student": .downloading(progress: 0.68, writtenMB: 4.1, totalMB: 6.0),
+        ]
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .models), size: CGSize(width: 760, height: 440), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-settings-models-light.png"))
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .models), size: CGSize(width: 760, height: 440), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-settings-models-dark.png"))
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .about), size: CGSize(width: 760, height: 440), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-settings-about-light.png"))
+        try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .about), size: CGSize(width: 760, height: 440), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-settings-about-dark.png"))
     }
 }

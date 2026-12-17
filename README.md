@@ -25,7 +25,7 @@
 </picture>
 
 <details>
-<summary>ファイル変換・LoRA 学習・モデル編集画面を見る</summary>
+<summary>ファイル変換・LoRA 学習・モデル編集・設定画面を見る</summary>
 <br>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-convert-dark.png">
@@ -40,6 +40,16 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-edit-dark.png">
   <img src="assets/screenshot-edit-light.png" alt="MVCStudio Voice Model Label and Icon Editor" width="60%">
+</picture>
+<br><br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-settings-models-dark.png">
+  <img src="assets/screenshot-settings-models-light.png" alt="MVCStudio Settings Base Models" width="88%">
+</picture>
+<br><br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-settings-about-dark.png">
+  <img src="assets/screenshot-settings-about-light.png" alt="MVCStudio Settings About" width="88%">
 </picture>
 </details>
 
