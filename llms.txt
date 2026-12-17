@@ -7,6 +7,7 @@
 - [README.md](README.md): End-user overview, DMG install guide, conversion speed benchmarks, and visual feature summaries.
 - [AGENTS.md](AGENTS.md): Architecture map, hard engineering invariants, build/test commands, and extension points for AI coding agents and contributors.
 - [docs/README.md](docs/README.md): Detailed technical specifications, objective benchmarks (Online / Offline / oQ4e), numerical parity tables, and PyTorch base-model pretraining guide.
+- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): Bullet-point log of architectures, datasets, and optimizations tried — including what failed and why (Snake v4.1, Wavehax, ResizeConv v5, Naive Q4, MLX graph/VJP pitfalls).
 - [models.json](models.json): Remote Hugging Face `.safetensors` catalog consumed by `MVCStudio`.
 
 ## Pure Swift Inference & On-Device LoRA (`app/Packages/MVCInference/`)

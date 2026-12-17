@@ -349,7 +349,7 @@ def build_feature_advantage_svg(theme_name: str) -> str:
   <text x="875" y="230" class="mono" font-size="10.5" font-weight="700" fill="{t['muted']}">0.954</text>
 
   <line x1="28" y1="248" x2="{w-28}" y2="248" stroke="{t['rule']}" stroke-width="1"/>
-  <text x="28" y="266" class="mono" font-size="10" fill="{t['muted']}">Common Voice JA 全 8 発話平均 · RVC 120ms は UTMOS -0.505 低下に対し MVC v6 ContPhase は安定動作</text>
+  <text x="28" y="266" class="mono" font-size="10" fill="{t['muted']}">評価用クリーン音声 8 発話平均 · RVC 120ms は UTMOS -0.505 低下に対し MVC v6 ContPhase は安定動作</text>
 </svg>
 """
 
@@ -692,7 +692,7 @@ def build_benchmark_online_svg(theme_name: str, v6_m1_str: str) -> str:
   <text x="{822 + bw:.1f}" y="{y+10}" class="mono" font-size="10" font-weight="700" fill="{col}">+{db:.2f} dB</text>""")
 
     return _canvas_open(w, h, t) + f"""
-{_header_band(w, t, "BENCHMARK // ONLINE REAL-TIME STREAMING (OBJECTIVE METRICS)", t['accent'], "既存技術との客観比較 — Online Streaming（厳密因果 · Common Voice JA 全 8 発話）", "Best-First Sorted", t['muted'])}
+{_header_band(w, t, "BENCHMARK // ONLINE REAL-TIME STREAMING (OBJECTIVE METRICS)", t['accent'], "既存技術との客観比較 — Online Streaming（厳密因果 · 評価用 8 発話平均）", "Best-First Sorted", t['muted'])}
 
   <line x1="566" y1="88" x2="566" y2="616" stroke="{t['rule']}" stroke-width="1"/>
   <line x1="596" y1="336" x2="1092" y2="336" stroke="{t['rule']}" stroke-width="1"/>
@@ -747,7 +747,7 @@ def build_benchmark_online_svg(theme_name: str, v6_m1_str: str) -> str:
   <text x="596" y="608" class="mono" font-size="9.5" fill="{t['muted']}">※ Comb50: チャンク境界 50 Hz 周期ピーク強度 (dB)。MVC v6 ContPhase で最小。</text>
 
   <line x1="28" y1="628" x2="{w-28}" y2="628" stroke="{t['rule']}" stroke-width="1"/>
-  <text x="28" y="646" class="mono" font-size="10" fill="{t['muted']}">全指標: Common Voice JA 8発話平均 · UTMOS (16k評価) / WavLM-Base+ Sim / HuBERT-L9 Lag-Aligned Cos / STFT Comb50</text>
+  <text x="28" y="646" class="mono" font-size="10" fill="{t['muted']}">全指標: 評価用クリーン音声 8 発話平均 · UTMOS (16k評価) / WavLM-Base+ Sim / HuBERT-L9 Lag-Aligned Cos / STFT Comb50</text>
 </svg>
 """
 
@@ -827,7 +827,7 @@ def build_benchmark_offline_oq4e_svg(theme_name: str) -> str:
   <text x="596" y="104" class="title" font-size="13.5">oQ4e 量子化（Naive Q4 比 0.46–0.59× 誤差）</text>
   <text x="1092" y="104" class="mono" font-size="10" font-weight="700" fill="{t['purple']}" text-anchor="end">↑ 上が高精度</text>
   {''.join(oq_svg)}
-  <text x="596" y="484" class="mono" font-size="9.5" fill="{t['muted']}">※ Apple M1 Ultra 実測 (500 iters · held-out CV-JA)</text>
+  <text x="596" y="484" class="mono" font-size="9.5" fill="{t['muted']}">※ Apple M1 Ultra 実測 (500 iters · 評価用クリーン音声)</text>
 
   <line x1="28" y1="504" x2="{w-28}" y2="504" stroke="{t['rule']}" stroke-width="1"/>
   <text x="28" y="522" class="mono" font-size="10" fill="{t['muted']}">oQ4e: activation-weighted imatrix + least-squares scale/zero-point refit + sensitivity-guided 4/6/8-bit allocation</text>

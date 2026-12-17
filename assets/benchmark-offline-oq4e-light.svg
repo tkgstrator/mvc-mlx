@@ -126,7 +126,7 @@
   <rect x="748" y="422" width="95.2" height="13" rx="3" fill="#d97706"/>
   <text x="849.2" y="432" class="mono" font-size="10" font-weight="700" fill="#d97706">25.38 dB</text>
   
-  <text x="596" y="484" class="mono" font-size="9.5" fill="#64748b">※ Apple M1 Ultra 実測 (500 iters · held-out CV-JA)</text>
+  <text x="596" y="484" class="mono" font-size="9.5" fill="#64748b">※ Apple M1 Ultra 実測 (500 iters · 評価用クリーン音声)</text>
 
   <line x1="28" y1="504" x2="1092" y2="504" stroke="#cbd5e1" stroke-width="1"/>
   <text x="28" y="522" class="mono" font-size="10" fill="#64748b">oQ4e: activation-weighted imatrix + least-squares scale/zero-point refit + sensitivity-guided 4/6/8-bit allocation</text>

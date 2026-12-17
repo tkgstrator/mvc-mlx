@@ -96,6 +96,7 @@
 ## 詳細ドキュメント
 
 - **技術仕様・詳細ベンチマーク・ベースモデル学習手順**: [**`docs/README.md`**](docs/README.md)
+- **これまでの実験ログ・失敗と教訓（試して駄目だった構成と解決策）**: [**`docs/EXPERIMENTS.md`**](docs/EXPERIMENTS.md)
 - **コントリビュータ & AI エージェント向けガイド**: [**`AGENTS.md`**](AGENTS.md) / [**`llms.txt`**](llms.txt)
 
 ## License
