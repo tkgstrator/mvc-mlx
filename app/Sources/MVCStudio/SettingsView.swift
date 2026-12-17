@@ -98,7 +98,8 @@ struct SettingsView: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 220)
+                .pickerStyle(.menu)
+                .frame(width: 230, alignment: .trailing)
             }
 
             settingRow("出力デバイス") {
@@ -108,7 +109,8 @@ struct SettingsView: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 220)
+                .pickerStyle(.menu)
+                .frame(width: 230, alignment: .trailing)
             }
 
             settingRow("モニタ出力") {
@@ -122,7 +124,8 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 180)
+                    .pickerStyle(.menu)
+                    .frame(width: 230, alignment: .trailing)
                     .disabled(!vm.monitorEnabled)
                 }
             }
@@ -132,7 +135,7 @@ struct SettingsView: View {
                     get: { Double(vm.audio.monitorGain) },
                     set: { vm.audio.monitorGain = Float($0) }
                 ), in: 0...1.5)
-                .frame(width: 180)
+                .frame(width: 230)
                 .disabled(!vm.monitorEnabled)
             }
 
