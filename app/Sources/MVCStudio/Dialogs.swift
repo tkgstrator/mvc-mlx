@@ -518,45 +518,79 @@ struct LoRATrainSheet: View {
                 }
             }
 
-            // Voice Label + Hyperparameters (1-level flat, zero Box-in-Box)
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ボイス名")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                    TextField("MyVoice", text: $vm.loraVoiceLabel)
-                        .textFieldStyle(.roundedBorder)
+            // Icon + Label row (matches AddEditModelSheet, zero Box-in-Box)
+            HStack(alignment: .top, spacing: 14) {
+                VStack(spacing: 6) {
+                    VoiceAvatarView(
+                        icon: vm.loraIcon,
+                        iconURL: vm.profileStore.iconURL(for: vm.loraIcon),
+                        size: 52
+                    )
+                    Button("画像を選択…") { pickLoRAIconImage() }
+                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
                         .disabled(vm.isTrainingLoRA)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("LoRA Rank")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                    Picker("", selection: $vm.loraConfig.rank) {
-                        Text("r=8").tag(8)
-                        Text("r=16").tag(16)
-                        Text("r=32").tag(32)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 150)
-                    .disabled(vm.isTrainingLoRA)
-                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("ボイス名")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                            TextField("MyVoice", text: $vm.loraVoiceLabel)
+                                .textFieldStyle(.roundedBorder)
+                                .disabled(vm.isTrainingLoRA)
+                        }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Steps")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                    Picker("", selection: $vm.loraConfig.steps) {
-                        Text("200").tag(200)
-                        Text("400").tag(400)
-                        Text("1000").tag(1000)
-                        Text("2000").tag(2000)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Rank")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                            Picker("", selection: $vm.loraConfig.rank) {
+                                Text("r=8").tag(8)
+                                Text("r=16").tag(16)
+                                Text("r=32").tag(32)
+                            }
+                            .pickerStyle(.segmented)
+                            .frame(width: 140)
+                            .disabled(vm.isTrainingLoRA)
+                        }
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Steps")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                            Picker("", selection: $vm.loraConfig.steps) {
+                                Text("200").tag(200)
+                                Text("400").tag(400)
+                                Text("1000").tag(1000)
+                                Text("2000").tag(2000)
+                            }
+                            .labelsHidden()
+                            .frame(width: 82)
+                            .disabled(vm.isTrainingLoRA)
+                        }
                     }
-                    .labelsHidden()
-                    .frame(width: 90)
-                    .disabled(vm.isTrainingLoRA)
+
+                    HStack(spacing: 5) {
+                        ForEach(VoiceIconPresets.symbols, id: \.self) { sym in
+                            let active = (vm.loraIcon == .symbol(sym))
+                            Button {
+                                vm.loraIcon = .symbol(sym)
+                            } label: {
+                                Image(systemName: sym)
+                                    .font(.system(size: 11.5))
+                                    .frame(width: 26, height: 26)
+                                    .foregroundStyle(active ? ShadcnTheme.primaryFg(scheme) : ShadcnTheme.foreground(scheme))
+                                    .background(active ? ShadcnTheme.primaryBg(scheme) : ShadcnTheme.mutedSurface(scheme))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(vm.isTrainingLoRA)
+                        }
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if let prog = vm.loraProgress {
@@ -612,5 +646,20 @@ struct LoRATrainSheet: View {
         .padding(20)
         .frame(width: 560)
         .background(ShadcnTheme.card(scheme))
+    }
+
+    private func pickLoRAIconImage() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.png, .jpeg, .heic, .image]
+        p.allowsMultipleSelection = false
+        if p.runModal() == .OK, let u = p.url {
+            do {
+                let filename = try vm.profileStore.importIconImage(from: u)
+                vm.loraIcon = .image(filename)
+                vm.loraError = nil
+            } catch {
+                vm.loraError = error.localizedDescription
+            }
+        }
     }
 }

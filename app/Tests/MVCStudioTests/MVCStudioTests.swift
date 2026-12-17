@@ -360,9 +360,14 @@ final class MVCStudioTests: XCTestCase {
         try renderPNG(RootShellView(vm: vm), size: CGSize(width: 820, height: 575), scheme: .dark,
                       to: outDir.appendingPathComponent("screenshot-convert-dark.png"), afterAppear: restoreConvert)
 
-        try renderPNG(LoRATrainSheet(vm: vm), size: CGSize(width: 560, height: 314), scheme: .light,
+        try renderPNG(LoRATrainSheet(vm: vm), size: CGSize(width: 560, height: 356), scheme: .light,
                       to: outDir.appendingPathComponent("screenshot-lora-light.png"))
-        try renderPNG(LoRATrainSheet(vm: vm), size: CGSize(width: 560, height: 314), scheme: .dark,
+        try renderPNG(LoRATrainSheet(vm: vm), size: CGSize(width: 560, height: 356), scheme: .dark,
                       to: outDir.appendingPathComponent("screenshot-lora-dark.png"))
+
+        try renderPNG(AddEditModelSheet(vm: vm, existing: vm.profiles.first), size: CGSize(width: 480, height: 420), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-edit-light.png"))
+        try renderPNG(AddEditModelSheet(vm: vm, existing: vm.profiles.first), size: CGSize(width: 480, height: 420), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-edit-dark.png"))
     }
 }

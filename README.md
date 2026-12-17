@@ -25,7 +25,7 @@
 </picture>
 
 <details>
-<summary>ファイル変換ページ・オンデバイス LoRA 学習シートを見る</summary>
+<summary>ファイル変換・LoRA 学習・モデル編集画面を見る</summary>
 <br>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-convert-dark.png">
@@ -35,6 +35,11 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-lora-dark.png">
   <img src="assets/screenshot-lora-light.png" alt="MVCStudio On-Device MLX LoRA Trainer" width="70%">
+</picture>
+<br><br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-edit-dark.png">
+  <img src="assets/screenshot-edit-light.png" alt="MVCStudio Voice Model Label and Icon Editor" width="60%">
 </picture>
 </details>
 
