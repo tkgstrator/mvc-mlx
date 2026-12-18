@@ -163,17 +163,126 @@ final class MVCStudioTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: tmp) }
 
         let sr = 48000
-        let samples = (0..<4800).map { Float(sin(2.0 * Double.pi * 440.0 * Double($0) / Double(sr))) * 0.25 }
+        let samples = (0..<sr).map { Float(sin(2.0 * Double.pi * 440.0 * Double($0) / Double(sr))) * 0.30 }
+
+        // 1. Create real audio inputs covering ALL supported extensions (.wav 16/24-bit, .flac, .m4a, .aiff, .caf)
+        var inputFiles: [(name: String, url: URL)] = []
         for fmt in AudioExportFormat.allCases {
-            let dst = tmp.appendingPathComponent("out_\(fmt.rawValue).\(fmt.fileExtension)")
-            try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: fmt, to: dst)
-            let attrs = try FileManager.default.attributesOfItem(atPath: dst.path)
-            XCTAssertGreaterThan((attrs[.size] as? NSNumber)?.intValue ?? 0, 100, "Empty export for \(fmt.rawValue)")
-            let readable = try AVAudioFile(forReading: dst)
-            XCTAssertGreaterThan(readable.length, 0, "Unreadable export for \(fmt.rawValue)")
+            let u = tmp.appendingPathComponent("in_\(fmt.rawValue).\(fmt.fileExtension)")
+            try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: fmt, to: u)
+            inputFiles.append((fmt.rawValue, u))
         }
-        let discovered = LiveAudioEngine.discoverAudioFiles(in: tmp)
-        XCTAssertEqual(discovered.count, AudioExportFormat.allCases.count)
+        // Also generate .aiff and .caf inputs via AVAudioFile
+        let pcmFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(sr), channels: 1, interleaved: false)!
+        let buf = AVAudioPCMBuffer(pcmFormat: pcmFmt, frameCapacity: AVAudioFrameCount(samples.count))!
+        buf.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { buf.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
+
+        let aiffURL = tmp.appendingPathComponent("in_aiff.aiff")
+        do {
+            let aiffFile = try AVAudioFile(forWriting: aiffURL, settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: Double(sr),
+                AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsBigEndianKey: true,
+                AVLinearPCMIsFloatKey: false,
+            ], commonFormat: .pcmFormatFloat32, interleaved: false)
+            try aiffFile.write(from: buf)
+        }
+        inputFiles.append(("aiff", aiffURL))
+
+        let cafURL = tmp.appendingPathComponent("in_caf.caf")
+        do {
+            let cafFile = try AVAudioFile(forWriting: cafURL, settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: Double(sr),
+                AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 32,
+                AVLinearPCMIsFloatKey: true,
+            ], commonFormat: .pcmFormatFloat32, interleaved: false)
+            try cafFile.write(from: buf)
+        }
+        inputFiles.append(("caf", cafURL))
+
+        // 2. Full 6-input x 4-output extension conversion matrix (24 real combinations)
+        let matrixOut = tmp.appendingPathComponent("matrix_out")
+        try FileManager.default.createDirectory(at: matrixOut, withIntermediateDirectories: true)
+        for (inLabel, inURL) in inputFiles {
+            let pcm16k = try LiveAudioEngine.loadAs16kMonoPCM(url: inURL)
+            XCTAssertGreaterThan(pcm16k.count, 14_000, "Decoded length too short for \(inLabel)")
+            XCTAssertLessThan(pcm16k.count, 18_000, "Decoded length too long for \(inLabel)")
+            let rms = sqrt(pcm16k.reduce(0.0) { $0 + Double($1 * $1) } / Double(pcm16k.count))
+            XCTAssertGreaterThan(rms, 0.08, "Silent decode for \(inLabel)")
+
+            let out48k = LiveAudioEngine.resampleLinear(pcm16k, from: 16000.0, to: 48000.0)
+            for outFmt in AudioExportFormat.allCases {
+                let dst = matrixOut.appendingPathComponent("\(inLabel)_to_\(outFmt.rawValue).\(outFmt.fileExtension)")
+                try LiveAudioEngine.writeAudioFile(out48k, sampleRate: 48000, format: outFmt, to: dst)
+                let attrs = try FileManager.default.attributesOfItem(atPath: dst.path)
+                XCTAssertGreaterThan((attrs[.size] as? NSNumber)?.intValue ?? 0, 100)
+                let readable = try AVAudioFile(forReading: dst)
+                XCTAssertEqual(Int(readable.processingFormat.sampleRate), 48000, "Wrong SR for \(inLabel)->\(outFmt.rawValue)")
+                XCTAssertGreaterThan(readable.length, 40_000, "Truncated output for \(inLabel)->\(outFmt.rawValue)")
+            }
+        }
+    }
+
+    func testNestedBatchFolderConversionPreservesStructureAndSkipsNonAudio() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("mvc-batch-test-\(UUID().uuidString)")
+        let inRoot = tmp.appendingPathComponent("input")
+        let subA = inRoot.appendingPathComponent("groupA")
+        let subB = inRoot.appendingPathComponent("groupB/nested")
+        try FileManager.default.createDirectory(at: subA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: subB, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+
+        let sr = 48000
+        let samples = (0..<(sr / 2)).map { Float(sin(2.0 * Double.pi * 330.0 * Double($0) / Double(sr))) * 0.28 }
+        try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .wav16, to: subA.appendingPathComponent("clip1.wav"))
+        try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .flac, to: subA.appendingPathComponent("clip2.flac"))
+        try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .m4a, to: subB.appendingPathComponent("clip3.m4a"))
+        try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .wav24, to: inRoot.appendingPathComponent("root_clip.wav"))
+        // Non-audio & hidden files must be ignored
+        try Data("not audio".utf8).write(to: inRoot.appendingPathComponent("notes.txt"))
+        try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .wav16, to: inRoot.appendingPathComponent(".hidden.wav"))
+
+        let discovered = LiveAudioEngine.discoverAudioFiles(in: inRoot)
+        XCTAssertEqual(discovered.count, 4)
+        XCTAssertFalse(discovered.contains { $0.lastPathComponent == "notes.txt" || $0.lastPathComponent == ".hidden.wav" })
+
+        let engine = MVCEngine()
+        _ = engine.updateConfig { $0.bypass = true }
+        let inRootPath = inRoot.standardizedFileURL.path
+
+        for outFmt in AudioExportFormat.allCases {
+            let outRoot = tmp.appendingPathComponent("out_\(outFmt.rawValue)")
+            for src in discovered {
+                let srcPath = src.standardizedFileURL.path
+                let relPath = String(srcPath.dropFirst(inRootPath.count + 1))
+                let dst = outRoot
+                    .appendingPathComponent(relPath)
+                    .deletingPathExtension()
+                    .appendingPathExtension(outFmt.fileExtension)
+                let pcm16k = try LiveAudioEngine.loadAs16kMonoPCM(url: src)
+                let (out48k, _) = engine.convertUtterance(pcm16k, mode: .offline)
+                try LiveAudioEngine.writeAudioFile(out48k, sampleRate: 48000, format: outFmt, to: dst)
+            }
+
+            let expectedRel = [
+                "groupA/clip1.\(outFmt.fileExtension)",
+                "groupA/clip2.\(outFmt.fileExtension)",
+                "groupB/nested/clip3.\(outFmt.fileExtension)",
+                "root_clip.\(outFmt.fileExtension)",
+            ]
+            for rel in expectedRel {
+                let f = outRoot.appendingPathComponent(rel)
+                XCTAssertTrue(FileManager.default.fileExists(atPath: f.path), "Missing batch output \(rel)")
+                let readable = try AVAudioFile(forReading: f)
+                XCTAssertEqual(Int(readable.processingFormat.sampleRate), 48000)
+                XCTAssertGreaterThan(readable.length, 20_000)
+            }
+        }
     }
 
     func testVirtualMicDriverBundleAndLoopbackIO() throws {

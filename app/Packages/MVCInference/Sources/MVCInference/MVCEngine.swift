@@ -386,7 +386,11 @@ public final class MVCEngine: @unchecked Sendable {
     }
 
     private func convertOfflineLocked(_ pcm16k: [Float]) -> ([Float], Double) {
-        guard let mel, let content, let rmvpe, let v6, !pcm16k.isEmpty else {
+        guard !pcm16k.isEmpty else { return ([], 0) }
+        if config.bypass {
+            return (upsampleBypass(pcm16k), 0)
+        }
+        guard let mel, let content, let rmvpe, let v6 else {
             return ([], 0)
         }
         let targetLen = (pcm16k.count * MVCConstants.outSR) / MVCConstants.inSR

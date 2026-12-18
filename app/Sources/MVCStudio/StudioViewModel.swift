@@ -585,17 +585,19 @@ final class StudioViewModel: ObservableObject {
             }
 
             let cancelled = Task.isCancelled
+            let okCount = succeeded
+            let failCount = failed
             await MainActor.run { [weak self] in
                 self?.isConverting = false
                 self?.batchTask = nil
                 if cancelled {
-                    self?.statusNote = "中止 (\(succeeded) / \(files.count))"
-                } else if failed > 0 {
-                    self?.statusNote = "完了: \(succeeded) 成功 / \(failed) 失敗"
+                    self?.statusNote = "中止 (\(okCount) / \(files.count))"
+                } else if failCount > 0 {
+                    self?.statusNote = "完了: \(okCount) 成功 / \(failCount) 失敗"
                 } else {
-                    self?.statusNote = "完了: \(succeeded) ファイル (\(format.label))"
+                    self?.statusNote = "完了: \(okCount) ファイル (\(format.label))"
                 }
-                self?.appendLog("Batch finished: \(succeeded)/\(files.count) -> \(outFolder.path) [\(format.label)]")
+                self?.appendLog("Batch finished: \(okCount)/\(files.count) -> \(outFolder.path) [\(format.label)]")
             }
         }
     }

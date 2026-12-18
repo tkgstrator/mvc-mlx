@@ -306,19 +306,31 @@ final class LiveAudioEngine: ObservableObject {
     nonisolated static func loadAs16kMonoPCM(url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
-        let frameCount = AVAudioFrameCount(file.length)
-        guard let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else {
+        let chCount = max(1, Int(format.channelCount))
+        let chunkCap: AVAudioFrameCount = 65_536
+        guard let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkCap) else {
             throw NSError(domain: "MVCStudio", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to allocate audio buffer"])
         }
-        try file.read(into: buf)
-        let n = Int(buf.frameLength)
-        let chCount = Int(format.channelCount)
-        var mono = [Float](repeating: 0, count: n)
-        if let chData = buf.floatChannelData {
-            for c in 0..<chCount {
-                let ptr = chData[c]
-                for i in 0..<n { mono[i] += ptr[i] / Float(chCount) }
+        var mono: [Float] = []
+        if file.length > 0 { mono.reserveCapacity(Int(file.length)) }
+        let scale = 1.0 / Float(chCount)
+        while true {
+            buf.frameLength = 0
+            try file.read(into: buf, frameCount: chunkCap)
+            let n = Int(buf.frameLength)
+            if n == 0 { break }
+            if let chData = buf.floatChannelData {
+                let base = mono.count
+                mono.append(contentsOf: repeatElement(Float(0), count: n))
+                for c in 0..<chCount {
+                    let ptr = chData[c]
+                    for i in 0..<n { mono[base + i] += ptr[i] * scale }
+                }
             }
+            if n < Int(chunkCap) && file.framePosition >= file.length { break }
+        }
+        guard !mono.isEmpty else {
+            throw NSError(domain: "MVCStudio", code: 3, userInfo: [NSLocalizedDescriptionKey: "音声データが空です: \(url.lastPathComponent)"])
         }
         return resampleLinear(mono, from: format.sampleRate, to: Double(MVCConstants.inSR))
     }
