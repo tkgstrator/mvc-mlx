@@ -260,10 +260,68 @@ public final class ModelDownloadManager: ObservableObject {
         }
     }
 
+    public var onAllRequiredInstalled: (() -> Void)?
+
+    public var requiredItems: [BaseModelSpec] {
+        items.filter(\.required)
+    }
+
     public var missingRequiredCount: Int {
-        items.filter { spec in
-            spec.required && !(states[spec.id]?.isInstalled ?? false)
+        requiredItems.filter { spec in
+            !(states[spec.id]?.isInstalled ?? false)
         }.count
+    }
+
+    public var hasAnyFailedRequired: Bool {
+        requiredItems.contains { spec in
+            if case .failed = states[spec.id] { return true }
+            return false
+        }
+    }
+
+    public var isDownloadingAnyRequired: Bool {
+        requiredItems.contains { spec in
+            states[spec.id]?.isDownloading == true
+        }
+    }
+
+    public var overallRequiredMB: (downloaded: Double, total: Double) {
+        var downloaded = 0.0
+        var total = 0.0
+        for spec in requiredItems {
+            let est = Self.parseSizeHintMB(spec.sizeHint) ?? 1.0
+            switch states[spec.id] ?? .notInstalled {
+            case .installed(let sizeMB):
+                let sz = max(sizeMB, 0.01)
+                downloaded += sz
+                total += sz
+            case .downloading(let progress, let writtenMB, let totalMB):
+                if totalMB > 0 {
+                    downloaded += min(writtenMB, totalMB)
+                    total += totalMB
+                } else {
+                    downloaded += est * min(1.0, max(0.0, progress))
+                    total += est
+                }
+            case .notInstalled, .failed:
+                total += est
+            }
+        }
+        return (downloaded, total)
+    }
+
+    public var overallRequiredProgress: Double {
+        let stats = overallRequiredMB
+        guard stats.total > 0 else { return 1.0 }
+        return min(1.0, max(0.0, stats.downloaded / stats.total))
+    }
+
+    private nonisolated static func parseSizeHintMB(_ hint: String) -> Double? {
+        let cleaned = hint
+            .replacingOccurrences(of: "~", with: "")
+            .replacingOccurrences(of: "MB", with: "", options: .caseInsensitive)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return Double(cleaned)
     }
 
     public func refreshInstalledStates() {
@@ -381,6 +439,9 @@ public final class ModelDownloadManager: ObservableObject {
             try FileManager.default.moveItem(at: copiedTempURL, to: meta.destURL)
             let sizeMB = Self.fileSizeMB(at: meta.destURL) ?? 0
             setState(itemID: meta.itemID, state: .installed(sizeMB: sizeMB))
+            if meta.itemID != "__custom__", missingRequiredCount == 0 {
+                onAllRequiredInstalled?()
+            }
         } catch {
             setState(itemID: meta.itemID, state: .failed(error.localizedDescription))
         }

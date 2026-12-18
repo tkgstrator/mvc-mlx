@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import MVCInference
 import SwiftUI
@@ -40,6 +41,9 @@ final class StudioViewModel: ObservableObject {
     @Published var weightsDirectory: String = UserDefaults.standard.string(forKey: "mvc.weightsDir") ?? ""
     @Published var isEngineLoaded = false
     @Published var isLoadingEngine = false
+    @Published var isRunningInitialSetup = false
+    @Published var didSkipInitialSetup = false
+    @Published var initialSetupError: String?
     @Published var activeVoiceKey: String?
     @Published var latencyModeMs: Int = 120
     @Published var bypass: Bool = false
@@ -93,6 +97,13 @@ final class StudioViewModel: ObservableObject {
     let audio = LiveAudioEngine()
     let profileStore = VoiceProfileStore()
     let downloader = ModelDownloadManager()
+    private var cancellables: Set<AnyCancellable> = []
+    private var initialSetupTask: Task<Void, Never>?
+
+    var needsInitialSetup: Bool {
+        guard !isEngineLoaded && !didSkipInitialSetup else { return false }
+        return isRunningInitialSetup || downloader.missingRequiredCount > 0
+    }
 
     init() {
         profiles = profileStore.loadProfiles()
@@ -100,6 +111,14 @@ final class StudioViewModel: ObservableObject {
             downloader.setWeightsDirectory(URL(fileURLWithPath: weightsDirectory))
         } else {
             weightsDirectory = downloader.weightsDirectory.path
+        }
+        downloader.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+        downloader.onAllRequiredInstalled = { [weak self] in
+            self?.finishInitialSetupAndLoadEngine()
         }
         refreshDevices()
         audio.onChunkLatency = { [weak self] ms in
@@ -223,6 +242,60 @@ final class StudioViewModel: ObservableObject {
         }
     }
 
+    /// Runs automatically on launch: if any required base model is missing, fetches the manifest
+    /// and downloads all missing `.safetensors` files from Hugging Face, then loads the MLX engine.
+    func startInitialSetupIfNeeded(force: Bool = false) {
+        guard !isEngineLoaded else { return }
+        downloader.refreshInstalledStates()
+        if downloader.missingRequiredCount == 0 {
+            isRunningInitialSetup = false
+            loadEngineIfAvailable()
+            return
+        }
+        if !force && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return
+        }
+        if isRunningInitialSetup && !force {
+            return
+        }
+
+        didSkipInitialSetup = false
+        isRunningInitialSetup = true
+        initialSetupError = nil
+        appendLog("Initial setup: downloading \(downloader.missingRequiredCount) missing base model(s)...")
+
+        initialSetupTask?.cancel()
+        initialSetupTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.downloader.refreshManifest()
+            guard !Task.isCancelled, !self.didSkipInitialSetup else { return }
+            self.downloader.refreshInstalledStates()
+            if self.downloader.missingRequiredCount == 0 {
+                self.finishInitialSetupAndLoadEngine()
+            } else {
+                self.downloader.downloadAllMissing()
+            }
+        }
+    }
+
+    func finishInitialSetupAndLoadEngine() {
+        guard !audio.isRunning else { return }
+        initialSetupError = nil
+        loadEngineIfAvailable()
+    }
+
+    func retryInitialSetup() {
+        didSkipInitialSetup = false
+        initialSetupError = nil
+        startInitialSetupIfNeeded(force: true)
+    }
+
+    func skipInitialSetup() {
+        initialSetupTask?.cancel()
+        didSkipInitialSetup = true
+        isRunningInitialSetup = false
+    }
+
     /// Discovers `.safetensors` weights in `weightsDirectory` + registered profiles and loads Pure Swift MLX GPU engine.
     func loadEngineIfAvailable() {
         guard !isLoadingEngine else { return }
@@ -275,6 +348,8 @@ final class StudioViewModel: ObservableObject {
                     guard let self else { return }
                     self.isLoadingEngine = false
                     self.isEngineLoaded = snap.isLoaded
+                    self.isRunningInitialSetup = false
+                    self.initialSetupError = nil
                     self.activeVoiceKey = snap.activeVoice
                     self.syncProfilesWithLoadedVoices(voiceURLs)
                     self.statusNote = "Pure Swift MLX Ready (48 kHz)"
@@ -284,6 +359,7 @@ final class StudioViewModel: ObservableObject {
                 await MainActor.run { [weak self] in
                     self?.isLoadingEngine = false
                     self?.isEngineLoaded = false
+                    self?.initialSetupError = error.localizedDescription
                     self?.statusNote = "Load error: \(error.localizedDescription)"
                     self?.appendLog("Load failed: \(error.localizedDescription)")
                 }

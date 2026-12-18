@@ -319,6 +319,51 @@ final class MVCStudioTests: XCTestCase {
     }
 
     @MainActor
+    func testInitialSetupStateTransitionsAndWeightedProgress() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("mvc-setup-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let vm = StudioViewModel()
+        vm.isEngineLoaded = false
+        vm.didSkipInitialSetup = false
+        vm.isRunningInitialSetup = false
+        vm.downloader.setWeightsDirectory(tmpDir)
+
+        XCTAssertEqual(vm.downloader.missingRequiredCount, 3)
+        XCTAssertTrue(vm.needsInitialSetup)
+        XCTAssertEqual(vm.downloader.overallRequiredProgress, 0.0, accuracy: 1e-6)
+
+        // Partial download progress should be weighted by MB
+        vm.downloader.states = [
+            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "content_student_v3": .installed(sizeMB: 36.0),
+            "rmvpe_student": .downloading(progress: 4.1 / 6.0, writtenMB: 4.1, totalMB: 6.0),
+        ]
+        XCTAssertEqual(vm.downloader.overallRequiredProgress, (77.0 + 36.0 + 4.1) / 119.0, accuracy: 1e-3)
+        XCTAssertTrue(vm.downloader.isDownloadingAnyRequired)
+        XCTAssertFalse(vm.downloader.hasAnyFailedRequired)
+
+        // Failed state detection
+        vm.downloader.states["rmvpe_student"] = .failed("Offline")
+        XCTAssertTrue(vm.downloader.hasAnyFailedRequired)
+
+        // Skipping dismisses initial setup cleanly
+        vm.skipInitialSetup()
+        XCTAssertFalse(vm.needsInitialSetup)
+
+        // Once all required weights are present on disk, setup is no longer needed
+        vm.didSkipInitialSetup = false
+        for spec in vm.downloader.requiredItems {
+            try Data(repeating: 1, count: 4096).write(to: tmpDir.appendingPathComponent(spec.filename))
+        }
+        vm.downloader.refreshInstalledStates()
+        XCTAssertEqual(vm.downloader.missingRequiredCount, 0)
+        XCTAssertEqual(vm.downloader.overallRequiredProgress, 1.0, accuracy: 1e-6)
+        XCTAssertFalse(vm.needsInitialSetup)
+    }
+
+    @MainActor
     func testExportScreenshotsIfRequested() throws {
         guard let outPath = ProcessInfo.processInfo.environment["MVC_EXPORT_SCREENSHOTS_DIR"], !outPath.isEmpty else {
             return
@@ -538,5 +583,21 @@ final class MVCStudioTests: XCTestCase {
                       to: outDir.appendingPathComponent("screenshot-settings-about-light.png"))
         try renderPNG(SettingsView(vm: vm, embedded: true, initialSection: .about), size: CGSize(width: 760, height: 440), scheme: .dark,
                       to: outDir.appendingPathComponent("screenshot-settings-about-dark.png"))
+
+        // Initial Setup screen screenshots (auto-download on first launch)
+        vm.isEngineLoaded = false
+        vm.isLoadingEngine = false
+        vm.isRunningInitialSetup = true
+        vm.didSkipInitialSetup = false
+        vm.initialSetupError = nil
+        vm.downloader.states = [
+            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "content_student_v3": .downloading(progress: 0.62, writtenMB: 22.3, totalMB: 36.0),
+            "rmvpe_student": .notInstalled,
+        ]
+        try renderPNG(InitialSetupView(vm: vm, downloader: vm.downloader), size: CGSize(width: 760, height: 480), scheme: .light,
+                      to: outDir.appendingPathComponent("screenshot-setup-light.png"))
+        try renderPNG(InitialSetupView(vm: vm, downloader: vm.downloader), size: CGSize(width: 760, height: 480), scheme: .dark,
+                      to: outDir.appendingPathComponent("screenshot-setup-dark.png"))
     }
 }
