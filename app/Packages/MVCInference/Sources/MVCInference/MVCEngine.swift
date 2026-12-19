@@ -1,49 +1,6 @@
 import Foundation
 import MLX
 
-public enum MVCConvertMode: String, CaseIterable, Identifiable, Sendable {
-    case offline
-    case stream
-    public var id: String { rawValue }
-    public var label: String {
-        switch self {
-        case .offline: return "Offline 48k"
-        case .stream: return "Online Stream"
-        }
-    }
-}
-
-public struct MVCEngineConfig: Sendable, Equatable {
-    public var latencyModeMs: Int = 120
-    public var pitchSemitones: Double = 0.0
-    public var targetHz: Double = 285.0
-    public var noiseGateDb: Double = -60.0
-    public var gateHangoverMs: Int = 240
-    public var bypass: Bool = false
-
-    public init() {}
-
-    public var frontendLookaheadMs: Int {
-        latencyModeMs <= 80 ? 20 : 40
-    }
-
-    public var genLookaheadFrames: Int {
-        latencyModeMs >= 120 ? 6 : 4
-    }
-}
-
-public struct MVCEngineSnapshot: Sendable, Equatable {
-    public let isLoaded: Bool
-    public let sampleRateIn: Int
-    public let sampleRateOut: Int
-    public let chunkSamplesIn: Int
-    public let activeVoice: String?
-    public let voices: [String]
-    public let config: MVCEngineConfig
-    public let lastComputeMs: Double
-    public let totalChunks: Int
-}
-
 /// Complete Pure Swift (zero Python) Apple Silicon MLX 48 kHz real-time & offline voice conversion engine.
 public final class MVCEngine: @unchecked Sendable {
     private let queue = DispatchQueue(label: "io.github.tkgstrator.mvc-mlx.gpu", qos: .userInteractive)
@@ -64,8 +21,7 @@ public final class MVCEngine: @unchecked Sendable {
     private var genHz: [Float] = []
     private var genUV: [Float] = []
 
-    private var gateHangover = 0
-    private var gatePrevOpen = true
+    private var gate = MVCNoiseGate()
 
     private var config = MVCEngineConfig()
     private var lastComputeMs: Double = 0
@@ -107,7 +63,7 @@ public final class MVCEngine: @unchecked Sendable {
             self.resetLocked()
 
             if warmup {
-                let dummy = [Float](repeating: 0, count: MVCConstants.inHop * 2)
+                let dummy = [Float](repeating: 0, count: self.config.chunkSamplesIn)
                 for _ in 0..<40 {
                     _ = self.stepLocked(dummy, padInitial: true)
                 }
@@ -138,13 +94,18 @@ public final class MVCEngine: @unchecked Sendable {
         }
     }
 
+    @discardableResult
     public func updateConfig(_ mutate: (inout MVCEngineConfig) -> Void) -> MVCEngineSnapshot {
         queue.sync {
-            let oldLatency = config.latencyModeMs
+            let oldPreset = config.preset
             mutate(&config)
+            config.latencyModeMs = config.preset.latencyMs
             pitchTracker.targetHz = config.targetHz
             pitchTracker.pitchOffsetSemitones = config.pitchSemitones
-            if config.latencyModeMs != oldLatency {
+            // A geometry change resets the whole pipeline (incl. the gate FIFO). Gate threshold/hangover
+            // changes deliberately keep the FIFO: its entries describe audio still inside the pipeline,
+            // and clearing it would misalign every later decision.
+            if config.preset != oldPreset {
                 resetLocked()
             }
             return snapshotLocked()
@@ -159,8 +120,18 @@ public final class MVCEngine: @unchecked Sendable {
         queue.sync { snapshotLocked() }
     }
 
-    public func step(_ pcm16k: [Float], padInitial: Bool = true) -> ([Float], Double) {
-        queue.sync { stepLocked(pcm16k, padInitial: padInitial) }
+    /// Streams one chunk of 16 kHz mono input and returns 48 kHz output plus compute time (ms).
+    ///
+    /// - Parameter expectedChunkSamples: when non-nil and different from the active
+    ///   `config.chunkSamplesIn` (e.g. a stale chunk cut before a preset switch reset the engine),
+    ///   the call returns `([], 0)` without touching any engine state.
+    public func step(_ pcm16k: [Float], padInitial: Bool = true, expectedChunkSamples: Int? = nil) -> ([Float], Double) {
+        queue.sync {
+            if let expected = expectedChunkSamples, expected != config.chunkSamplesIn {
+                return ([], 0)
+            }
+            return stepLocked(pcm16k, padInitial: padInitial)
+        }
     }
 
     public func convertUtterance(_ pcm16k: [Float], mode: MVCConvertMode = .offline) -> ([Float], Double) {
@@ -172,6 +143,10 @@ public final class MVCEngine: @unchecked Sendable {
         }
     }
 
+    /// Frontend heads used by `convertUtterance(mode: .offline)` (v6 / LoRA training condition).
+    public static let offlineContentLookaheadMs = 40
+    public static let offlinePitchLookaheadMs = 20
+
     // MARK: - Private Serial-Queue Implementation
 
     private func snapshotLocked() -> MVCEngineSnapshot {
@@ -179,7 +154,7 @@ public final class MVCEngine: @unchecked Sendable {
             isLoaded: v6 != nil && content != nil && rmvpe != nil,
             sampleRateIn: MVCConstants.inSR,
             sampleRateOut: MVCConstants.outSR,
-            chunkSamplesIn: MVCConstants.inHop * 2,
+            chunkSamplesIn: config.chunkSamplesIn,
             activeVoice: v6?.activeVoice,
             voices: v6?.voices ?? [],
             config: config,
@@ -199,23 +174,7 @@ public final class MVCEngine: @unchecked Sendable {
         genPh.removeAll(keepingCapacity: true)
         genHz.removeAll(keepingCapacity: true)
         genUV.removeAll(keepingCapacity: true)
-        gateHangover = 0
-        gatePrevOpen = true
-    }
-
-    private func upsampleBypass(_ x16: [Float]) -> [Float] {
-        guard !x16.isEmpty else { return [] }
-        let nOut = (x16.count * MVCConstants.outSR) / MVCConstants.inSR
-        var out = [Float](repeating: 0, count: nOut)
-        let ratio = Double(x16.count - 1) / Double(max(1, nOut - 1))
-        for i in 0..<nOut {
-            let pos = Double(i) * ratio
-            let lo = Int(pos)
-            let hi = min(x16.count - 1, lo + 1)
-            let frac = Float(pos - Double(lo))
-            out[i] = x16[lo] * (1 - frac) + x16[hi] * frac
-        }
-        return out
+        gate.reset()
     }
 
     private func drainAlignedLocked(forceFlush: Bool) -> [Float] {
@@ -280,32 +239,22 @@ public final class MVCEngine: @unchecked Sendable {
         let t0 = CFAbsoluteTimeGetCurrent()
         guard let mel, let content, let rmvpe, !config.bypass,
               let curPcm = pcmState, var cSt = contentState, var rSt = rmvpeState else {
-            let out = upsampleBypass(pcm16k)
+            let out = mvcUpsampleLinear16kTo48k(pcm16k)
             let dt = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
             lastComputeMs = dt
             totalChunks += 1
             return (out, dt)
         }
 
-        // Clickless RMS noise gate with hangover
-        var sumSq: Float = 1e-12
-        for s in pcm16k { sumSq += s * s }
-        let rms = sqrt(sumSq / Float(max(1, pcm16k.count)))
-        let db = 20.0 * log10(Double(max(rms, 1e-7)))
-        let chunkMs = max(10, Int((Double(pcm16k.count) * 1000.0 / Double(MVCConstants.inSR)).rounded()))
-        let hangoverChunks = max(1, Int(ceil(Double(config.gateHangoverMs) / Double(chunkMs))))
-        if db >= config.noiseGateDb {
-            gateHangover = hangoverChunks
-        } else if gateHangover > 0 {
-            gateHangover -= 1
-        }
-        let gateOpen = gateHangover > 0
+        // Clickless RMS noise gate with hangover, delay-compensated: the decision for this input chunk is
+        // queued and applied to the output samples that actually carry this input (see MVCNoiseGate).
+        gate.push(pcm16k, thresholdDb: config.noiseGateDb, hangoverMs: config.gateHangoverMs)
 
         let (melChunk, nextPcm) = mel.step(MLXArray(pcm16k, [1, pcm16k.count]), pcmState: curPcm)
         pcmState = nextPcm
 
         if melChunk.dim(1) > 0 {
-            let (hzMx, uvMx, cfMx) = rmvpe.stepFromMel(melChunk, state: &rSt, lookaheadMs: 20)
+            let (hzMx, uvMx, cfMx) = rmvpe.stepFromMel(melChunk, state: &rSt, lookaheadMs: config.pitchLookaheadMs)
             let phMx = content.stepFromMel(melChunk, state: &cSt, lookaheadMs: config.frontendLookaheadMs)
             rmvpeState = rSt
             contentState = cSt
@@ -335,21 +284,7 @@ public final class MVCEngine: @unchecked Sendable {
         }
 
         var y = drainAlignedLocked(forceFlush: false)
-        if !y.isEmpty {
-            if !gateOpen {
-                if gatePrevOpen {
-                    let ramp = min(24, y.count)
-                    for i in 0..<ramp { y[i] *= Float(ramp - 1 - i) / Float(max(1, ramp - 1)) }
-                    for i in ramp..<y.count { y[i] = 0 }
-                } else {
-                    for i in 0..<y.count { y[i] = 0 }
-                }
-            } else if !gatePrevOpen {
-                let ramp = min(24, y.count)
-                for i in 0..<ramp { y[i] *= Float(i) / Float(max(1, ramp - 1)) }
-            }
-            gatePrevOpen = gateOpen
-        }
+        gate.apply(to: &y)
         if padInitial && y.count < expectedOut {
             y = [Float](repeating: 0, count: expectedOut - y.count) + y
         }
@@ -361,7 +296,7 @@ public final class MVCEngine: @unchecked Sendable {
 
     private func flushLocked() -> [Float] {
         guard let content, let rmvpe, var cSt = contentState, var rSt = rmvpeState else { return [] }
-        let (hzMx, uvMx, cfMx) = rmvpe.flush(state: &rSt, lookaheadMs: 20)
+        let (hzMx, uvMx, cfMx) = rmvpe.flush(state: &rSt, lookaheadMs: config.pitchLookaheadMs)
         let phMx = content.flush(state: &cSt)
         rmvpeState = rSt
         contentState = cSt
@@ -382,13 +317,15 @@ public final class MVCEngine: @unchecked Sendable {
                 contentFifo.append(Array(pFlat[(i * d)..<((i + 1) * d)]))
             }
         }
-        return drainAlignedLocked(forceFlush: true)
+        var tail = drainAlignedLocked(forceFlush: true)
+        gate.apply(to: &tail)
+        return tail
     }
 
     private func convertOfflineLocked(_ pcm16k: [Float]) -> ([Float], Double) {
         guard !pcm16k.isEmpty else { return ([], 0) }
         if config.bypass {
-            return (upsampleBypass(pcm16k), 0)
+            return (mvcUpsampleLinear16kTo48k(pcm16k), 0)
         }
         guard let mel, let content, let rmvpe, let v6 else {
             return ([], 0)
@@ -397,8 +334,10 @@ public final class MVCEngine: @unchecked Sendable {
         resetLocked()
         let t0 = CFAbsoluteTimeGetCurrent()
         let melAll = mel.forward(MLXArray(pcm16k, [1, pcm16k.count]))
-        let (hzMx, uvMx, cfMx) = rmvpe.forwardFromMel(melAll, lookaheadMs: 20)
-        let phMx = content.forwardFromMel(melAll, lookaheadMs: config.frontendLookaheadMs)
+        // Offline uses the TRAINING frontend condition (content 40 ms head, pitch 20 ms head),
+        // independent of the live latency preset.
+        let (hzMx, uvMx, cfMx) = rmvpe.forwardFromMel(melAll, lookaheadMs: Self.offlinePitchLookaheadMs)
+        let phMx = content.forwardFromMel(melAll, lookaheadMs: content.resolvedLookaheadMs(atMost: Self.offlineContentLookaheadMs))
         eval(hzMx, uvMx, cfMx, phMx)
 
         let hzArr = hzMx.asType(.float32).asArray(Float.self)
@@ -427,7 +366,7 @@ public final class MVCEngine: @unchecked Sendable {
     private func convertStreamLocked(_ pcm16k: [Float]) -> ([Float], Double) {
         let targetLen = (pcm16k.count * MVCConstants.outSR) / MVCConstants.inSR
         resetLocked()
-        let stepN = MVCConstants.inHop * 2
+        let stepN = config.chunkSamplesIn
         let t0 = CFAbsoluteTimeGetCurrent()
         var out: [Float] = []
         out.reserveCapacity(targetLen)

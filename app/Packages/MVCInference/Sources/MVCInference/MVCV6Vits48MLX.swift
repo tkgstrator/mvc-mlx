@@ -92,12 +92,21 @@ public final class MVCV6Vits48MLX {
         public let flatArrays: [MLXArray]
     }
 
+    /// Cache key for the compiled steady-state graph. Must cover EVERY value captured by the compiled
+    /// closure (output/tail slice bounds and baked dtypes included), otherwise a cached graph built for a
+    /// different geometry is silently reused.
     private struct StepKey: Hashable {
         let totalFrames: Int
         let skipH: Int
         let cropA: Int
         let cropB: Int
+        let outLo: Int
+        let outHi: Int
+        let tailHi: Int
         let mrfModes: [Int]
+        let frontDType: DType
+        let decDType: DType
+        let sortedKeys: [String]
     }
 
     private var voicesMap: [String: VoiceWeights] = [:]
@@ -596,7 +605,13 @@ public final class MVCV6Vits48MLX {
             skipH: skipH,
             cropA: crop?.0 ?? -1,
             cropB: crop?.1 ?? -1,
-            mrfModes: weights.mrfModes
+            outLo: outLo,
+            outHi: outHi,
+            tailHi: tailHi,
+            mrfModes: weights.mrfModes,
+            frontDType: weights.frontDType,
+            decDType: weights.decDType,
+            sortedKeys: weights.sortedKeys
         )
         if let fn = compiledStepFns[key] { return fn }
         let sortedKeys = weights.sortedKeys
@@ -642,7 +657,10 @@ public final class MVCV6Vits48MLX {
         let hist = histCount
         let skipH = max(0, hist - decLeftFrames)
         let xf = look > 0 ? min(Int((crossfadeMs * Double(Self.sr48k) / 1000.0).rounded()), look * Self.hop48k) : 0
-        let doXf = (xf > 0 && prevTail != nil && prevTail!.dim(1) == xf)
+        // Blend length is clamped to BOTH the stored tail and this step's fresh output, so a fade longer
+        // than one chunk (or a tail from a different geometry) never reads out of bounds.
+        let blendLen = min(prevTail?.dim(1) ?? 0, xf, fresh * Self.hop48k)
+        let doXf = blendLen > 0
 
         let t0 = frameIdx
         let znNew = frameNoise(seed: noiseSeed, t0: t0, n: n, ch: Self.inter)
@@ -702,17 +720,18 @@ public final class MVCV6Vits48MLX {
 
         if doXf, let pt = prevTail {
             let xw: MLXArray
-            if let cached = xwCache[xf] {
+            if let cached = xwCache[blendLen] {
                 xw = cached
             } else {
-                var xwBuf = [Float](repeating: 0, count: xf)
-                for i in 0..<xf { xwBuf[i] = (Float(i) + 0.5) / Float(xf) }
-                xw = MLXArray(xwBuf, [1, xf])
+                var xwBuf = [Float](repeating: 0, count: blendLen)
+                for i in 0..<blendLen { xwBuf[i] = (Float(i) + 0.5) / Float(blendLen) }
+                xw = MLXArray(xwBuf, [1, blendLen])
                 eval(xw)
-                xwCache[xf] = xw
+                xwCache[blendLen] = xw
             }
-            let blended = out[0..., 0..<xf] * xw + pt * (Float(1.0) - xw)
-            out = concatenated([blended, out[0..., xf...]], axis: 1)
+            let ptHead = pt.dim(1) == blendLen ? pt : pt[0..., 0..<blendLen]
+            let blended = out[0..., 0..<blendLen] * xw + ptHead * (Float(1.0) - xw)
+            out = blendLen == out.dim(1) ? blended : concatenated([blended, out[0..., blendLen...]], axis: 1)
         }
         if let nt = nextTail {
             eval(out, nt)

@@ -7,6 +7,14 @@ import XCTest
 final class MVCInferenceParityTests: XCTestCase {
     private let weightsDir = URL(fileURLWithPath: "/tmp/mvc-swift-weights")
 
+    /// Golden v6 voice: the renamed `mvc_v6_pureon_zhezhi_48k` export reproduces the documented MAEs;
+    /// the legacy name is still accepted when present.
+    private var goldenVoiceURL: URL {
+        let names = ["mvc_v6_pureon_voice_48k", "mvc_v6_pureon_zhezhi_48k"]
+        let urls = names.map { weightsDir.appendingPathComponent($0 + ".safetensors") }
+        return urls.first { FileManager.default.fileExists(atPath: $0.path) } ?? urls[0]
+    }
+
     func testOnlinePitchTrackerCausal() {
         let tr1 = OnlinePitchTracker(policy: "P2", targetHz: 285.0, pitchOffsetSemitones: 0.0)
         let tr2 = OnlinePitchTracker(policy: "P2", targetHz: 285.0, pitchOffsetSemitones: 0.0)
@@ -319,7 +327,7 @@ final class MVCInferenceParityTests: XCTestCase {
         let goldenURL = weightsDir.appendingPathComponent("golden_ref.safetensors")
         let contentURL = weightsDir.appendingPathComponent("content_student_v3.safetensors")
         let rmvpeURL = weightsDir.appendingPathComponent("rmvpe_student.safetensors")
-        let v6URL = weightsDir.appendingPathComponent("mvc_v6_pureon_voice_48k.safetensors")
+        let v6URL = goldenVoiceURL
         guard FileManager.default.fileExists(atPath: goldenURL.path),
               FileManager.default.fileExists(atPath: contentURL.path),
               FileManager.default.fileExists(atPath: rmvpeURL.path),
@@ -425,7 +433,7 @@ final class MVCInferenceParityTests: XCTestCase {
         let goldenURL = weightsDir.appendingPathComponent("golden_ref.safetensors")
         let contentURL = weightsDir.appendingPathComponent("content_student_v3.safetensors")
         let rmvpeURL = weightsDir.appendingPathComponent("rmvpe_student.safetensors")
-        let baseURL = weightsDir.appendingPathComponent("mvc_v6_pureon_voice_48k.safetensors")
+        let baseURL = goldenVoiceURL
         guard FileManager.default.fileExists(atPath: goldenURL.path),
               FileManager.default.fileExists(atPath: contentURL.path),
               FileManager.default.fileExists(atPath: rmvpeURL.path),
