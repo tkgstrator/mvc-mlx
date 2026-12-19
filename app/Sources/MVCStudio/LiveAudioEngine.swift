@@ -69,6 +69,30 @@ final class LiveAudioEngine: ObservableObject {
 
     private var filePlayer: AVAudioPlayer?
 
+    /// Builds a strictly non-isolated `AVAudioNodeTapBlock` so CoreAudio's
+    /// `RealtimeMessenger.mServiceQueue` never triggers Swift 6's `@MainActor`
+    /// queue assertion (`_swift_task_checkIsolatedSwift` / `EXC_BREAKPOINT`).
+    internal nonisolated static func makeInputTapBlock(
+        sampleRate hwSr: Double,
+        channelCount hwCh: Int,
+        onPCM16: @escaping @Sendable ([Float]) -> Void
+    ) -> AVAudioNodeTapBlock {
+        let chCount = max(1, hwCh)
+        return { buffer, _ in
+            guard let chData = buffer.floatChannelData else { return }
+            let count = Int(buffer.frameLength)
+            guard count > 0 else { return }
+            var mono = [Float](repeating: 0, count: count)
+            let scale = 1.0 / Float(chCount)
+            for c in 0..<chCount {
+                let ptr = chData[c]
+                for i in 0..<count { mono[i] += ptr[i] * scale }
+            }
+            let pcm16 = Self.resampleLinear(mono, from: hwSr, to: Double(MVCConstants.inSR))
+            onPCM16(pcm16)
+        }
+    }
+
     private static func bindDevice(_ deviceID: AudioDeviceID, to audioUnit: AudioUnit?) throws {
         guard deviceID != 0, let au = audioUnit else { return }
         var dev = deviceID
@@ -156,23 +180,15 @@ final class LiveAudioEngine: ObservableObject {
             }
 
             inputNode.removeTap(onBus: 0)
-            let hwSr = hwFormat.sampleRate
-            let hwCh = Int(hwFormat.channelCount)
-            inputNode.installTap(onBus: 0, bufferSize: 1024, format: hwFormat) { [weak self] buffer, _ in
-                guard let chData = buffer.floatChannelData else { return }
-                let count = Int(buffer.frameLength)
-                guard count > 0 else { return }
-                var mono = [Float](repeating: 0, count: count)
-                let scale = 1.0 / Float(max(1, hwCh))
-                for c in 0..<max(1, hwCh) {
-                    let ptr = chData[c]
-                    for i in 0..<count { mono[i] += ptr[i] * scale }
-                }
-                let pcm16 = Self.resampleLinear(mono, from: hwSr, to: Double(MVCConstants.inSR))
+            let tapBlock = Self.makeInputTapBlock(
+                sampleRate: hwFormat.sampleRate,
+                channelCount: Int(hwFormat.channelCount)
+            ) { [weak self] pcm16 in
                 Task { @MainActor [weak self] in
                     self?.enqueueInput(pcm16)
                 }
             }
+            inputNode.installTap(onBus: 0, bufferSize: 1024, format: hwFormat, block: tapBlock)
 
             outputEngine.prepare()
             try outputEngine.start()

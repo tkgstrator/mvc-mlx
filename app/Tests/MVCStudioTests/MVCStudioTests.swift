@@ -24,6 +24,28 @@ final class MVCStudioTests: XCTestCase {
         XCTAssertEqual(down.count, 160)
     }
 
+    @MainActor
+    func testInputTapRunsOffMainActorWithoutIsolationTrap() {
+        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
+        buffer.frameLength = 480
+        for ch in 0..<2 {
+            let ptr = buffer.floatChannelData![ch]
+            for i in 0..<480 { ptr[i] = 0.25 }
+        }
+        let time = AVAudioTime(sampleTime: 0, atRate: 48_000)
+
+        let exp = expectation(description: "tap callback executes on background audio queue")
+        let tapBlock = LiveAudioEngine.makeInputTapBlock(sampleRate: 48_000, channelCount: 2) { pcm16 in
+            XCTAssertEqual(pcm16.count, 160)
+            exp.fulfill()
+        }
+        DispatchQueue(label: "test.RealtimeMessenger.mServiceQueue").async {
+            tapBlock(buffer, time)
+        }
+        wait(for: [exp], timeout: 2.0)
+    }
+
     func testMVCEngineSnapshotAndConfigUpdate() {
         let engine = MVCEngine()
         let snap0 = engine.snapshot()
