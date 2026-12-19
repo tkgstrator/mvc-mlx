@@ -433,8 +433,9 @@ final class MVCStudioTests: XCTestCase {
                 icon: .symbol("sparkles"),
                 targetHz: 270.0,
                 defaultPitchSemitones: 0.0,
-                archBadge: "v6 48k LoRA",
-                fileSizeMB: 77.0
+                archBadge: "LoRA r16",
+                fileSizeMB: 77.0,
+                baseModelFilename: "mvc_v6_base_48k.safetensors"
             ),
             VoiceModelProfile(
                 serverKey: "clear_voice",
@@ -459,16 +460,12 @@ final class MVCStudioTests: XCTestCase {
         ]
         vm.activeVoiceKey = "narrator_lora"
         vm.audio.isRunning = true
-        vm.audio.liveComputeMs = 16.5
-        vm.audio.liveRTF = 0.83
-        var wave = [Float](repeating: 0, count: 128)
-        for i in 0..<128 {
-            let t = Float(i) / 127.0
+        vm.audio.metrics.setDisplay(computeMs: 16.5, rtf: 0.83)
+        vm.audio.waveform.seed { i, isOutput in
+            let t = Float(i) / 199.0
             let env = sin(t * Float.pi) * (0.45 + 0.55 * abs(sin(t * 9.5 + 0.6)))
-            wave[i] = env * 0.24 * sin(t * 42.0)
+            return min(1, max(0, env * (isOutput ? 0.85 : 0.6)))
         }
-        vm.audio.outputWave = wave
-        vm.audio.inputWave = wave
 
         // LoRA sheet demo state
         vm.loraFolderURL = URL(fileURLWithPath: "/Users/studio/Dataset/speaker_clips_48k")

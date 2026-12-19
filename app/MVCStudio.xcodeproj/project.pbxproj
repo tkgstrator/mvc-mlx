@@ -22,6 +22,25 @@
 		A10000000000000000000193 /* VirtualMicManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000192 /* VirtualMicManager.swift */; };
 		A10000000000000000000401 /* MVCInference in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000402 /* MVCInference */; };
 		A10000000000000000000403 /* MVCInference in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000404 /* MVCInference */; };
+		A10000000000000000000501 /* Toast.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000500 /* Toast.swift */; };
+		A10000000000000000000503 /* ToastHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000502 /* ToastHost.swift */; };
+		A10000000000000000000505 /* StudioViewModel+Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000504 /* StudioViewModel+Notifications.swift */; };
+		A10000000000000000000507 /* SettingsSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000506 /* SettingsSidebar.swift */; };
+		A10000000000000000000509 /* SettingsModelsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000508 /* SettingsModelsSection.swift */; };
+		A1000000000000000000050B /* ToastCenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000050A /* ToastCenterTests.swift */; };
+		A100000000000000000F0002 /* InitialSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0001 /* InitialSetupView.swift */; };
+		A100000000000000000F0012 /* LiveDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0011 /* LiveDefaults.swift */; };
+		A100000000000000000F0022 /* LiveMetricsSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0021 /* LiveMetricsSampler.swift */; };
+		A100000000000000000F0032 /* LiveSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0031 /* LiveSectionView.swift */; };
+		A100000000000000000F0042 /* LiveWaveformModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0041 /* LiveWaveformModel.swift */; };
+		A100000000000000000F0052 /* LiveWaveformView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0051 /* LiveWaveformView.swift */; };
+		A100000000000000000F0062 /* QuickControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0061 /* QuickControlsView.swift */; };
+		A100000000000000000F0072 /* VoicesSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0071 /* VoicesSectionView.swift */; };
+		A100000000000000000F10A2 /* LiveControlsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F10A1 /* LiveControlsTests.swift */; };
+		A100000000000000000F0092 /* StudioViewModel+Latency.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0091 /* StudioViewModel+Latency.swift */; };
+		A100000000000000000F0082 /* AudioExportFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F0081 /* AudioExportFormat.swift */; };
+		A100000000000000000F10B2 /* LatencyPresetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F10B1 /* LatencyPresetUITests.swift */; };
+		A100000000000000000F10C2 /* DownloadCancelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F10C1 /* DownloadCancelTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -51,6 +70,25 @@
 		A100000000000000000001F8 /* MVCStudioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MVCStudioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000190 /* ModelDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloader.swift; sourceTree = "<group>"; };
 		A10000000000000000000192 /* VirtualMicManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMicManager.swift; sourceTree = "<group>"; };
+		A10000000000000000000500 /* Toast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Toast.swift"; sourceTree = "<group>"; };
+		A10000000000000000000502 /* ToastHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToastHost.swift"; sourceTree = "<group>"; };
+		A10000000000000000000504 /* StudioViewModel+Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StudioViewModel+Notifications.swift"; sourceTree = "<group>"; };
+		A10000000000000000000506 /* SettingsSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsSidebar.swift"; sourceTree = "<group>"; };
+		A10000000000000000000508 /* SettingsModelsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsModelsSection.swift"; sourceTree = "<group>"; };
+		A1000000000000000000050A /* ToastCenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToastCenterTests.swift"; sourceTree = "<group>"; };
+		A100000000000000000F0001 /* InitialSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InitialSetupView.swift; sourceTree = "<group>"; };
+		A100000000000000000F0011 /* LiveDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveDefaults.swift; sourceTree = "<group>"; };
+		A100000000000000000F0021 /* LiveMetricsSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveMetricsSampler.swift; sourceTree = "<group>"; };
+		A100000000000000000F0031 /* LiveSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSectionView.swift; sourceTree = "<group>"; };
+		A100000000000000000F0041 /* LiveWaveformModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveWaveformModel.swift; sourceTree = "<group>"; };
+		A100000000000000000F0051 /* LiveWaveformView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveWaveformView.swift; sourceTree = "<group>"; };
+		A100000000000000000F0061 /* QuickControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickControlsView.swift; sourceTree = "<group>"; };
+		A100000000000000000F0071 /* VoicesSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicesSectionView.swift; sourceTree = "<group>"; };
+		A100000000000000000F10A1 /* LiveControlsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveControlsTests.swift; sourceTree = "<group>"; };
+		A100000000000000000F0091 /* StudioViewModel+Latency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StudioViewModel+Latency.swift"; sourceTree = "<group>"; };
+		A100000000000000000F0081 /* AudioExportFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioExportFormat.swift; sourceTree = "<group>"; };
+		A100000000000000000F10B1 /* LatencyPresetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LatencyPresetUITests.swift; sourceTree = "<group>"; };
+		A100000000000000000F10C1 /* DownloadCancelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadCancelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -97,6 +135,21 @@
 				A10000000000000000000076 /* Theme.swift */,
 				A10000000000000000000078 /* TopView.swift */,
 				A10000000000000000000192 /* VirtualMicManager.swift */,
+				A10000000000000000000500 /* Toast.swift */,
+				A10000000000000000000502 /* ToastHost.swift */,
+				A10000000000000000000504 /* StudioViewModel+Notifications.swift */,
+				A10000000000000000000506 /* SettingsSidebar.swift */,
+				A10000000000000000000508 /* SettingsModelsSection.swift */,
+				A100000000000000000F0001 /* InitialSetupView.swift */,
+				A100000000000000000F0011 /* LiveDefaults.swift */,
+				A100000000000000000F0021 /* LiveMetricsSampler.swift */,
+				A100000000000000000F0031 /* LiveSectionView.swift */,
+				A100000000000000000F0041 /* LiveWaveformModel.swift */,
+				A100000000000000000F0051 /* LiveWaveformView.swift */,
+				A100000000000000000F0061 /* QuickControlsView.swift */,
+				A100000000000000000F0071 /* VoicesSectionView.swift */,
+				A100000000000000000F0081 /* AudioExportFormat.swift */,
+				A100000000000000000F0091 /* StudioViewModel+Latency.swift */,
 			);
 			path = Sources/MVCStudio;
 			sourceTree = "<group>";
@@ -114,6 +167,10 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000007A /* MVCStudioTests.swift */,
+				A1000000000000000000050A /* ToastCenterTests.swift */,
+				A100000000000000000F10A1 /* LiveControlsTests.swift */,
+				A100000000000000000F10B1 /* LatencyPresetUITests.swift */,
+				A100000000000000000F10C1 /* DownloadCancelTests.swift */,
 			);
 			path = Tests/MVCStudioTests;
 			sourceTree = "<group>";
@@ -256,6 +313,21 @@
 				A10000000000000000000077 /* Theme.swift in Sources */,
 				A10000000000000000000079 /* TopView.swift in Sources */,
 				A10000000000000000000193 /* VirtualMicManager.swift in Sources */,
+				A10000000000000000000501 /* Toast.swift in Sources */,
+				A10000000000000000000503 /* ToastHost.swift in Sources */,
+				A10000000000000000000505 /* StudioViewModel+Notifications.swift in Sources */,
+				A10000000000000000000507 /* SettingsSidebar.swift in Sources */,
+				A10000000000000000000509 /* SettingsModelsSection.swift in Sources */,
+				A100000000000000000F0002 /* InitialSetupView.swift in Sources */,
+				A100000000000000000F0012 /* LiveDefaults.swift in Sources */,
+				A100000000000000000F0022 /* LiveMetricsSampler.swift in Sources */,
+				A100000000000000000F0032 /* LiveSectionView.swift in Sources */,
+				A100000000000000000F0042 /* LiveWaveformModel.swift in Sources */,
+				A100000000000000000F0052 /* LiveWaveformView.swift in Sources */,
+				A100000000000000000F0062 /* QuickControlsView.swift in Sources */,
+				A100000000000000000F0072 /* VoicesSectionView.swift in Sources */,
+				A100000000000000000F0082 /* AudioExportFormat.swift in Sources */,
+				A100000000000000000F0092 /* StudioViewModel+Latency.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -264,6 +336,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000007B /* MVCStudioTests.swift in Sources */,
+				A1000000000000000000050B /* ToastCenterTests.swift in Sources */,
+				A100000000000000000F10A2 /* LiveControlsTests.swift in Sources */,
+				A100000000000000000F10B2 /* LatencyPresetUITests.swift in Sources */,
+				A100000000000000000F10C2 /* DownloadCancelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

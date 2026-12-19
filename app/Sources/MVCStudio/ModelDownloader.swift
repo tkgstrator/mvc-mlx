@@ -195,8 +195,10 @@ public final class ModelDownloadManager: ObservableObject {
         }
         bridge.onCompleted = { [weak self] task, error in
             if let error {
+                let ns = error as NSError
+                let cancelled = ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled
                 Task { @MainActor [weak self] in
-                    self?.handleFailure(taskID: task.taskIdentifier, message: error.localizedDescription)
+                    self?.handleFailure(taskID: task.taskIdentifier, message: error.localizedDescription, cancelled: cancelled)
                 }
             }
         }
@@ -228,12 +230,14 @@ public final class ModelDownloadManager: ObservableObject {
     }
 
     /// Fetches the latest `models.json` manifest from GitHub / Release without requiring an app update.
-    public func refreshManifest() async {
+    /// Returns `true` when the remote catalog was fetched and applied.
+    @discardableResult
+    public func refreshManifest() async -> Bool {
         persistManifestURL()
         let raw = manifestURLText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: raw) else {
             manifestStatus = "Invalid manifest URL"
-            return
+            return false
         }
         isSyncingManifest = true
         defer { isSyncingManifest = false }
@@ -244,23 +248,27 @@ public final class ModelDownloadManager: ObservableObject {
             let (data, resp) = try await URLSession.shared.data(for: req)
             if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 manifestStatus = "Sync failed (HTTP \(http.statusCode)) — using cached catalog"
-                return
+                return false
             }
             let manifest = try JSONDecoder().decode(ModelManifest.self, from: data)
             guard !manifest.models.isEmpty else {
                 manifestStatus = "Remote manifest empty — keeping cached catalog"
-                return
+                return false
             }
             try? data.write(to: manifestCacheURL, options: .atomic)
             items = manifest.models
             manifestStatus = "Synced · \(manifest.models.count) models (\(manifest.updatedAt.prefix(10)))"
             refreshInstalledStates()
+            return true
         } catch {
             manifestStatus = "Offline/error — using cached catalog (\(items.count) models)"
+            return false
         }
     }
 
     public var onAllRequiredInstalled: (() -> Void)?
+    /// Called on the main actor whenever a download ends in `.failed` (never for user cancellation).
+    public var onDownloadFailed: ((_ itemID: String, _ message: String) -> Void)?
 
     public var requiredItems: [BaseModelSpec] {
         items.filter(\.required)
@@ -338,7 +346,7 @@ public final class ModelDownloadManager: ObservableObject {
 
     public func download(_ spec: BaseModelSpec) {
         guard let url = spec.resolveURL() else {
-            states[spec.id] = .failed("Invalid model URL in manifest")
+            setState(itemID: spec.id, state: .failed("models.json のモデル URL が不正です"))
             return
         }
         let dest = weightsDirectory.appendingPathComponent(spec.filename)
@@ -369,11 +377,19 @@ public final class ModelDownloadManager: ObservableObject {
             activeTasks.removeValue(forKey: task.taskIdentifier)
             task.cancel()
         }
+        restoreOnDiskState(itemID: itemID)
+    }
+
+    /// Drops a stale `.downloading` state (its task is gone) and re-derives every state from disk.
+    /// `refreshInstalledStates()` deliberately skips `.downloading` items, so the cancelled item must be
+    /// released first or its progress indicator would stay on screen forever.
+    private func restoreOnDiskState(itemID: String) {
         if itemID == "__custom__" {
             customDirectState = .notInstalled
-        } else {
-            refreshInstalledStates()
+            return
         }
+        if states[itemID]?.isDownloading == true { states[itemID] = .notInstalled }
+        refreshInstalledStates()
     }
 
     public func startDownload(itemID: String, url: URL, destURL: URL, expectedSHA256: String?) {
@@ -399,6 +415,9 @@ public final class ModelDownloadManager: ObservableObject {
             customDirectState = state
         } else {
             states[itemID] = state
+        }
+        if case .failed(let message) = state {
+            onDownloadFailed?(itemID, message)
         }
     }
 
@@ -447,11 +466,13 @@ public final class ModelDownloadManager: ObservableObject {
         }
     }
 
-    private func handleFailure(taskID: Int, message: String) {
+    private func handleFailure(taskID: Int, message: String, cancelled: Bool = false) {
         guard let meta = activeTasks.removeValue(forKey: taskID) else { return }
         taskByItemID.removeValue(forKey: meta.itemID)
-        if message.lowercased().contains("cancelled") {
-            refreshInstalledStates()
+        // A deliberate cancel is never an error (silent; just restore the on-disk state).
+        // Detected by the typed URL error code only — never by matching localized text.
+        if cancelled {
+            restoreOnDiskState(itemID: meta.itemID)
             return
         }
         setState(itemID: meta.itemID, state: .failed(message))

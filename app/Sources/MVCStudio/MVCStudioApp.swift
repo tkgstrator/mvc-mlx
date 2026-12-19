@@ -13,6 +13,7 @@ struct MVCStudioApp: App {
 
         Settings {
             SettingsView(vm: vm, embedded: false)
+                .studioNotifications(vm: vm, placement: .auxiliaryWindow)
         }
     }
 }

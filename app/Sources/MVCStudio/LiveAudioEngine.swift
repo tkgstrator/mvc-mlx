@@ -3,53 +3,18 @@ import AudioToolbox
 import CoreAudio
 import Foundation
 import MVCInference
-import UniformTypeIdentifiers
-
-public enum AudioExportFormat: String, CaseIterable, Identifiable, Sendable {
-    case wav24 = "wav24"
-    case wav16 = "wav16"
-    case flac = "flac"
-    case m4a = "m4a"
-
-    public var id: String { rawValue }
-
-    public var label: String {
-        switch self {
-        case .wav24: return "WAV 24-bit"
-        case .wav16: return "WAV 16-bit"
-        case .flac: return "FLAC"
-        case .m4a: return "M4A (AAC)"
-        }
-    }
-
-    public var fileExtension: String {
-        switch self {
-        case .wav24, .wav16: return "wav"
-        case .flac: return "flac"
-        case .m4a: return "m4a"
-        }
-    }
-
-    public var utType: UTType {
-        switch self {
-        case .wav24, .wav16: return .wav
-        case .flac: return UTType(filenameExtension: "flac") ?? .audio
-        case .m4a: return .mpeg4Audio
-        }
-    }
-}
 
 @MainActor
 final class LiveAudioEngine: ObservableObject {
     @Published var isRunning = false
-    @Published var liveComputeMs: Double = 0
-    @Published var liveRTF: Double = 0
-    @Published var inputWave: [Float] = Array(repeating: 0, count: 128)
-    @Published var outputWave: [Float] = Array(repeating: 0, count: 128)
-    @Published var monitorGain: Float = 0.8 {
+    /// Throttled/smoothed compute stats (published ~2–3×/s, not per chunk).
+    let metrics = LiveMetricsSampler()
+    /// Rolling level history for the live waveform; polled by `TimelineView`, never `@Published`.
+    let waveform = LiveWaveformModel()
+    @Published var monitorGain: Float = LiveDefaults.monitorGain {
         didSet { monitorPlayer.volume = monitorGain }
     }
-    @Published var outputGain: Float = 1.0 {
+    @Published var outputGain: Float = LiveDefaults.outputGain {
         didSet { outputPlayer.volume = outputGain }
     }
     @Published var lastError: String?
@@ -62,8 +27,15 @@ final class LiveAudioEngine: ObservableObject {
     private var monitorPlayer = AVAudioPlayerNode()
     private var outputFormat: AVAudioFormat?
     private var pending16k: [Float] = []
-    private var inflight = false
-    private var chunkSamplesIn = MVCConstants.inHop * 2
+    private(set) var inflight = false
+    /// 16 kHz samples per engine step; follows the active latency preset (see `reconfigureChunk`).
+    private(set) var chunkSamplesIn = MVCLatencyPreset.default.chunkSamplesIn
+    /// Results dropped because the preset changed while their chunk was in flight (diagnostics / tests).
+    private(set) var droppedStaleChunks = 0
+    /// Bumped on start / stop / chunk reconfiguration. An inference result carries the generation it was
+    /// dispatched under; a mismatch means its session no longer exists, so it must not play or touch state.
+    private var sessionGeneration = 0
+    var pendingSampleCount: Int { pending16k.count }
     private var outSampleRate = MVCConstants.outSR
     private var mvcEngine: MVCEngine?
 
@@ -121,6 +93,7 @@ final class LiveAudioEngine: ObservableObject {
         monitorEnabled: Bool = false
     ) {
         guard !isRunning else { return }
+        sessionGeneration += 1
         let snap = engine.snapshot()
         guard snap.isLoaded else {
             lastError = "モデルが未ロードです。"
@@ -131,6 +104,8 @@ final class LiveAudioEngine: ObservableObject {
         self.outSampleRate = snap.sampleRateOut
         self.pending16k.removeAll(keepingCapacity: true)
         self.lastError = nil
+        metrics.reset()
+        waveform.clear()
 
         do {
             engine.reset()
@@ -211,12 +186,38 @@ final class LiveAudioEngine: ObservableObject {
         monitorPlayer.stop()
         monitorEngine?.stop()
         monitorEngine = nil
+        sessionGeneration += 1
         pending16k.removeAll()
         inflight = false
         isRunning = false
+        metrics.flush()
     }
 
-    private func enqueueInput(_ pcm16: [Float]) {
+    /// Applies a new chunk size (latency preset switch) while running: drops buffered input cut for the
+    /// old size and restarts the per-chunk statistics. An in-flight old-sized chunk is rejected by
+    /// `MVCEngine.step(expectedChunkSamples:)` and dropped in `pumpNextChunk`.
+    func reconfigureChunk(_ samples: Int) {
+        chunkSamplesIn = samples
+        // Obsolete the in-flight chunk (its completion will be ignored) and free the pump for the new size.
+        sessionGeneration += 1
+        inflight = false
+        pending16k.removeAll(keepingCapacity: true)
+        metrics.reset()
+        waveform.clear()
+    }
+
+    /// Test seam: binds an engine without touching CoreAudio so the pump path can be driven directly.
+    func bindEngineWithoutAudioIO(_ engine: MVCEngine) {
+        mvcEngine = engine
+        chunkSamplesIn = engine.snapshot().chunkSamplesIn
+    }
+
+    /// `MVCEngine.step` returns `([], 0)` only for a chunk whose size no longer matches the preset.
+    nonisolated static func isStaleChunkResult(_ samples: [Float], computeMs: Double) -> Bool {
+        samples.isEmpty && computeMs == 0
+    }
+
+    func enqueueInput(_ pcm16: [Float]) {
         guard isRunning else { return }
         pending16k.append(contentsOf: pcm16)
         if pending16k.count > MVCConstants.inSR {
@@ -228,20 +229,33 @@ final class LiveAudioEngine: ObservableObject {
     private func pumpNextChunk() {
         guard isRunning, !inflight, pending16k.count >= chunkSamplesIn, let mvcEngine else { return }
         inflight = true
-        let chunk = Array(pending16k.prefix(chunkSamplesIn))
-        pending16k.removeFirst(chunkSamplesIn)
-        inputWave = Self.downsampleForScope(chunk, target: 128)
-        let chunkMs = Double(chunkSamplesIn) * 1000.0 / Double(MVCConstants.inSR)
+        let expected = chunkSamplesIn
+        let chunk = Array(pending16k.prefix(expected))
+        pending16k.removeFirst(expected)
+        waveform.pushInput(chunk)
+        let chunkMs = Double(expected) * 1000.0 / Double(MVCConstants.inSR)
+        let generation = sessionGeneration
 
         Task.detached(priority: .userInitiated) { [weak self] in
-            let (outSamples, computeMs) = mvcEngine.step(chunk, padInitial: true)
+            let (outSamples, computeMs) = mvcEngine.step(chunk, padInitial: true, expectedChunkSamples: expected)
             await MainActor.run { [weak self] in
                 guard let self else { return }
-                self.liveComputeMs = computeMs
-                self.liveRTF = chunkMs > 0 ? computeMs / chunkMs : 0
-                self.onChunkLatency?(computeMs)
-                self.outputWave = Self.downsampleForScope(outSamples, target: 128)
-                self.schedulePlayback(outSamples)
+                // The session this chunk belonged to ended (stop/start or preset reconfiguration): its audio
+                // and timing are obsolete and `inflight` now belongs to the new session — touch nothing.
+                guard generation == self.sessionGeneration else {
+                    self.droppedStaleChunks += 1
+                    return
+                }
+                if Self.isStaleChunkResult(outSamples, computeMs: computeMs) {
+                    self.droppedStaleChunks += 1
+                } else {
+                    if self.isRunning {
+                        self.metrics.record(computeMs: computeMs, chunkMs: chunkMs)
+                        self.waveform.pushOutput(outSamples)
+                        self.onChunkLatency?(computeMs)
+                    }
+                    self.schedulePlayback(outSamples)
+                }
                 self.inflight = false
                 self.pumpNextChunk()
             }
@@ -304,17 +318,6 @@ final class LiveAudioEngine: ObservableObject {
             let hi = min(input.count - 1, lo + 1)
             let frac = Float(pos - Double(lo))
             out[i] = input[lo] * (1.0 - frac) + input[hi] * frac
-        }
-        return out
-    }
-
-    nonisolated static func downsampleForScope(_ samples: [Float], target: Int) -> [Float] {
-        guard !samples.isEmpty, target > 0 else { return Array(repeating: 0, count: max(0, target)) }
-        var out = [Float](repeating: 0, count: target)
-        let step = Double(samples.count) / Double(target)
-        for i in 0..<target {
-            let idx = min(samples.count - 1, Int(Double(i) * step))
-            out[i] = samples[idx]
         }
         return out
     }
