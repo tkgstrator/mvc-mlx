@@ -240,7 +240,7 @@ public final class ModelDownloadManager: ObservableObject {
 
         do {
             var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-            req.setValue("MVCStudio/0.1.1", forHTTPHeaderField: "User-Agent")
+            req.setValue("MVCStudio/0.1.2", forHTTPHeaderField: "User-Agent")
             let (data, resp) = try await URLSession.shared.data(for: req)
             if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 manifestStatus = "Sync failed (HTTP \(http.statusCode)) — using cached catalog"
@@ -381,7 +381,7 @@ public final class ModelDownloadManager: ObservableObject {
         try? FileManager.default.createDirectory(at: destURL.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         var req = URLRequest(url: url)
-        req.setValue("MVCStudio/0.1.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("MVCStudio/0.1.2", forHTTPHeaderField: "User-Agent")
         let token = hfToken.trimmingCharacters(in: .whitespacesAndNewlines)
         if !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
