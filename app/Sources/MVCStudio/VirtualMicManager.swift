@@ -81,8 +81,21 @@ public enum VirtualMicManager {
         var errDict: NSDictionary?
         _ = script.executeAndReturnError(&errDict)
         if let errDict {
-            let msg = (errDict[NSAppleScript.errorMessage] as? String) ?? "管理者権限の実行がキャンセルされました。"
-            throw NSError(domain: "MVCStudio", code: 303, userInfo: [NSLocalizedDescriptionKey: msg])
+            throw error(fromAppleScriptErrorInfo: errDict)
         }
+    }
+
+    /// AppleScript `userCanceledErr` (-128): the user dismissed the administrator password prompt.
+    static let appleScriptUserCanceledCode = -128
+
+    /// Maps an `NSAppleScript` error dictionary to a Swift error. A user-cancelled password prompt
+    /// becomes `CancellationError` so callers can stay completely silent.
+    static func error(fromAppleScriptErrorInfo info: NSDictionary) -> Error {
+        let code = (info[NSAppleScript.errorNumber] as? NSNumber)?.intValue
+        if code == appleScriptUserCanceledCode {
+            return CancellationError()
+        }
+        let msg = (info[NSAppleScript.errorMessage] as? String) ?? "管理者権限での実行に失敗しました。"
+        return NSError(domain: "MVCStudio", code: 303, userInfo: [NSLocalizedDescriptionKey: msg])
     }
 }

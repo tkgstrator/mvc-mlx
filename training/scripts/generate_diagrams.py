@@ -747,7 +747,7 @@ def build_benchmark_online_svg(theme_name: str, v6_m1_str: str) -> str:
   <text x="596" y="608" class="mono" font-size="9.5" fill="{t['muted']}">※ Comb50: チャンク境界 50 Hz 周期ピーク強度 (dB)。MVC v6 ContPhase で最小。</text>
 
   <line x1="28" y1="628" x2="{w-28}" y2="628" stroke="{t['rule']}" stroke-width="1"/>
-  <text x="28" y="646" class="mono" font-size="10" fill="{t['muted']}">全指標: 評価用クリーン音声 8 発話平均 · UTMOS (16k評価) / WavLM-Base+ Sim / HuBERT-L9 Lag-Aligned Cos / STFT Comb50</text>
+  <text x="28" y="646" class="mono" font-size="10" fill="{t['muted']}">全指標: 評価用クリーン音声 8 発話平均 · UTMOS (16k評価) / WavLM-Base+ Sim / WavLM-Base+ L6 Lag-Aligned Cos (±500 ms) / STFT Comb50</text>
 </svg>
 """
 

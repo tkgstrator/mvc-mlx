@@ -19,7 +19,6 @@ struct AddEditModelSheet: View {
     @State private var targetHz: Double = 285.0
     @State private var defaultPitch: Double = 0.0
     @State private var icon: VoiceIconKind = .symbol("waveform")
-    @State private var errorMessage: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -136,12 +135,6 @@ struct AddEditModelSheet: View {
                 }
             }
 
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(ShadcnTheme.destructive)
-            }
-
             Divider().overlay(ShadcnTheme.border(scheme))
 
             HStack {
@@ -156,6 +149,7 @@ struct AddEditModelSheet: View {
         .padding(20)
         .frame(width: 480)
         .background(ShadcnTheme.card(scheme))
+        .studioNotifications(vm: vm, placement: .sheet)
         .onAppear {
             if let existing {
                 label = existing.label
@@ -178,9 +172,8 @@ struct AddEditModelSheet: View {
             do {
                 let filename = try vm.profileStore.importIconImage(from: u)
                 icon = .image(filename)
-                errorMessage = nil
             } catch {
-                errorMessage = error.localizedDescription
+                vm.presentError("画像を読み込めませんでした", error.localizedDescription)
             }
         }
     }
@@ -229,7 +222,9 @@ struct AddEditModelSheet: View {
             targetHz: targetHz,
             defaultPitchSemitones: defaultPitch,
             archBadge: archBadge,
-            fileSizeMB: fileSizeMB
+            fileSizeMB: fileSizeMB,
+            // Relabelling / re-iconing a trained voice must not forget which base it was trained from.
+            baseModelFilename: checkpointPath == (existing?.checkpointPath ?? "") ? existing?.baseModelFilename : nil
         )
         vm.saveProfile(profile, hotLoadIfReady: existing == nil)
         dismiss()
@@ -561,10 +556,9 @@ struct LoRATrainSheet: View {
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
                             Picker("", selection: $vm.loraConfig.steps) {
+                                Text("100").tag(100)
                                 Text("200").tag(200)
                                 Text("400").tag(400)
-                                Text("1000").tag(1000)
-                                Text("2000").tag(2000)
                             }
                             .labelsHidden()
                             .frame(width: 82)
@@ -612,19 +606,6 @@ struct LoRATrainSheet: View {
                 }
             }
 
-            if let res = vm.loraResult {
-                Text(String(format: "完了: %d クリップ (%.1f 秒) · 推定 F0 %.0f Hz · loss %.4f → %.4f · ボイス一覧へ自動登録済み",
-                            res.clipCount, res.totalAudioSeconds, res.estimatedTargetHz, res.initialLoss, res.finalLoss))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(ShadcnTheme.positive)
-            }
-
-            if let err = vm.loraError {
-                Text(err)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(ShadcnTheme.destructive)
-            }
-
             Divider().overlay(ShadcnTheme.border(scheme))
 
             HStack {
@@ -646,6 +627,7 @@ struct LoRATrainSheet: View {
         .padding(20)
         .frame(width: 560)
         .background(ShadcnTheme.card(scheme))
+        .studioNotifications(vm: vm, placement: .sheet)
     }
 
     private func pickLoRAIconImage() {
@@ -656,9 +638,8 @@ struct LoRATrainSheet: View {
             do {
                 let filename = try vm.profileStore.importIconImage(from: u)
                 vm.loraIcon = .image(filename)
-                vm.loraError = nil
             } catch {
-                vm.loraError = error.localizedDescription
+                vm.presentError("画像を読み込めませんでした", error.localizedDescription)
             }
         }
     }

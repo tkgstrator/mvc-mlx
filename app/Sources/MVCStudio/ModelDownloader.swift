@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MVCInference
 
 public struct ModelManifest: Codable, Equatable, Sendable {
     public let schemaVersion: Int
@@ -48,8 +49,45 @@ public enum BaseModelCatalog {
     public static let defaultManifestURL = "https://raw.githubusercontent.com/tkgstrator/mvc-mlx/main/models.json"
     public static let releaseManifestURL = "https://github.com/tkgstrator/mvc-mlx/releases/latest/download/models.json"
 
+    /// Legacy English VCTK base. Provenance-less (pre-multi-base) LoRA adapters are bound strictly to this file.
+    public static let legacyBaseFilename = MVCBaseCatalog.legacyFilename
+    /// Japanese 48 kHz base: the required catalog base, preferred for LoRA training (see `knownBaseFilenames`).
+    public static let japaneseBaseFilename = MVCBaseCatalog.japaneseFilename
+    /// Every checkpoint that may serve as a LoRA training / adapter base, in preference order (newest first).
+    /// This is the ONLY set `startLoRATraining()` may pick a training base from (never a merged LoRA voice).
+    public static let knownBaseFilenames: [String] = MVCBaseCatalog.knownFilenames
+    public static let contentFrontendFilename = MVCBaseCatalog.contentFrontendFilename
+    public static let pitchFrontendFilename = MVCBaseCatalog.pitchFrontendFilename
+
+    /// First INSTALLED-AND-VALID known base in `dir` (JP preferred, then legacy): a regular file with a valid `.safetensors`
+    /// header that is not a LoRA adapter and carries the required v6 tensors. A corrupt / truncated / partial JP file is
+    /// skipped so a valid installed legacy base still serves. Shared by engine launch checks and LoRA training.
+    /// Header-only (cached by file identity); safe to call off the main actor.
+    public static func firstUsableKnownBase(in dir: URL) -> URL? {
+        for name in knownBaseFilenames {
+            let url = dir.appendingPathComponent(name)
+            if SafetensorsHeader.isUsableBase(url: url) { return url }
+        }
+        return nil
+    }
+
     /// Built-in offline fallback used only before the first remote manifest fetch succeeds.
+    /// Mirrors the repo-root `models.json`. The legacy base stays listed as optional for adapters trained on it.
     public static let fallbackItems: [BaseModelSpec] = [
+        BaseModelSpec(
+            id: "mvc_v6_base_jp_48k",
+            name: "MVC v6 Base JP (48 kHz)",
+            filename: "mvc_v6_base_jp_48k.safetensors",
+            subtitle: "48 kHz Japanese continual-pretrained VITS Flow + 512ch NSF-HiFiGAN ContPhase (.safetensors)",
+            sizeHint: "77.0 MB",
+            license: "MIT",
+            category: "base",
+            required: true,
+            hfRepo: "ultemica/mvc-mlx",
+            hfPath: "mvc_v6_base_jp_48k.safetensors",
+            url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/mvc_v6_base_jp_48k.safetensors?download=true",
+            sha256: "cd7c72bb3280eb576ae8f38a9a4154760561d4d377575492c697ba17bc94da7e"
+        ),
         BaseModelSpec(
             id: "mvc_v6_base_48k",
             name: "MVC v6 Base (48 kHz)",
@@ -58,7 +96,7 @@ public enum BaseModelCatalog {
             sizeHint: "77.0 MB",
             license: "MIT",
             category: "base",
-            required: true,
+            required: false,
             hfRepo: "ultemica/mvc-mlx",
             hfPath: "mvc_v6_base_48k.safetensors",
             url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/mvc_v6_base_48k.safetensors?download=true",
@@ -195,8 +233,10 @@ public final class ModelDownloadManager: ObservableObject {
         }
         bridge.onCompleted = { [weak self] task, error in
             if let error {
+                let ns = error as NSError
+                let cancelled = ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled
                 Task { @MainActor [weak self] in
-                    self?.handleFailure(taskID: task.taskIdentifier, message: error.localizedDescription)
+                    self?.handleFailure(taskID: task.taskIdentifier, message: error.localizedDescription, cancelled: cancelled)
                 }
             }
         }
@@ -228,12 +268,14 @@ public final class ModelDownloadManager: ObservableObject {
     }
 
     /// Fetches the latest `models.json` manifest from GitHub / Release without requiring an app update.
-    public func refreshManifest() async {
+    /// Returns `true` when the remote catalog was fetched and applied.
+    @discardableResult
+    public func refreshManifest() async -> Bool {
         persistManifestURL()
         let raw = manifestURLText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: raw) else {
             manifestStatus = "Invalid manifest URL"
-            return
+            return false
         }
         isSyncingManifest = true
         defer { isSyncingManifest = false }
@@ -244,26 +286,65 @@ public final class ModelDownloadManager: ObservableObject {
             let (data, resp) = try await URLSession.shared.data(for: req)
             if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 manifestStatus = "Sync failed (HTTP \(http.statusCode)) — using cached catalog"
-                return
+                return false
             }
             let manifest = try JSONDecoder().decode(ModelManifest.self, from: data)
             guard !manifest.models.isEmpty else {
                 manifestStatus = "Remote manifest empty — keeping cached catalog"
-                return
+                return false
             }
             try? data.write(to: manifestCacheURL, options: .atomic)
             items = manifest.models
             manifestStatus = "Synced · \(manifest.models.count) models (\(manifest.updatedAt.prefix(10)))"
             refreshInstalledStates()
+            return true
         } catch {
             manifestStatus = "Offline/error — using cached catalog (\(items.count) models)"
+            return false
         }
     }
 
     public var onAllRequiredInstalled: (() -> Void)?
+    /// Called on the main actor whenever a download ends in `.failed` (never for user cancellation).
+    public var onDownloadFailed: ((_ itemID: String, _ message: String) -> Void)?
 
     public var requiredItems: [BaseModelSpec] {
         items.filter(\.required)
+    }
+
+    private func isOnDisk(_ filename: String) -> Bool {
+        (Self.fileSizeMB(at: weightsDirectory.appendingPathComponent(filename)) ?? 0) > 0.001
+    }
+
+    private func isUsableBaseOnDisk(_ filename: String) -> Bool {
+        SafetensorsHeader.isUsableBase(url: weightsDirectory.appendingPathComponent(filename))
+    }
+
+    /// `true` when ANY VALID base checkpoint (a known base filename, or any catalog item of category `base`) is installed.
+    /// A corrupt / truncated file of that name does not count.
+    public var hasAnyInstalledBaseModel: Bool {
+        if BaseModelCatalog.knownBaseFilenames.contains(where: isUsableBaseOnDisk) { return true }
+        return items.contains { $0.category == "base" && isUsableBaseOnDisk($0.filename) }
+    }
+
+    /// Both causal frontends are installed.
+    public var hasRequiredFrontends: Bool {
+        isOnDisk(BaseModelCatalog.contentFrontendFilename) && isOnDisk(BaseModelCatalog.pitchFrontendFilename)
+    }
+
+    /// Enough is installed to run the engine (any valid base + both frontends), even when the catalog now
+    /// lists a newer required base that has not been downloaded yet (offline / legacy installs keep working).
+    public var canRunWithInstalledModels: Bool {
+        hasRequiredFrontends && hasAnyInstalledBaseModel
+    }
+
+    /// The preferred (newest) catalog base is listed but not installed while an older base is — drives the
+    /// non-blocking "new base model available" upgrade banner.
+    public var isNewerBaseModelAvailable: Bool {
+        guard let preferred = BaseModelCatalog.knownBaseFilenames.first,
+              items.contains(where: { $0.filename == preferred && $0.category == "base" }),
+              !isUsableBaseOnDisk(preferred) else { return false }
+        return hasAnyInstalledBaseModel
     }
 
     public var missingRequiredCount: Int {
@@ -338,15 +419,26 @@ public final class ModelDownloadManager: ObservableObject {
 
     public func download(_ spec: BaseModelSpec) {
         guard let url = spec.resolveURL() else {
-            states[spec.id] = .failed("Invalid model URL in manifest")
+            setState(itemID: spec.id, state: .failed("models.json のモデル URL が不正です"))
             return
         }
         let dest = weightsDirectory.appendingPathComponent(spec.filename)
         startDownload(itemID: spec.id, url: url, destURL: dest, expectedSHA256: spec.sha256)
     }
 
+    /// Downloads every missing catalog item INCLUDING optional (`required: false`) ones, e.g. the legacy base.
+    /// Backs the explicit "すべて取得" button in Settings. Initial setup must use `downloadMissingRequired()`.
     public func downloadAllMissing() {
-        for spec in items {
+        downloadMissing(items)
+    }
+
+    /// Downloads only the missing `required` items (skips optional/legacy models). Used by initial setup.
+    public func downloadMissingRequired() {
+        downloadMissing(requiredItems)
+    }
+
+    private func downloadMissing(_ specs: [BaseModelSpec]) {
+        for spec in specs {
             if !(states[spec.id]?.isInstalled ?? false) && !(states[spec.id]?.isDownloading ?? false) {
                 download(spec)
             }
@@ -369,11 +461,19 @@ public final class ModelDownloadManager: ObservableObject {
             activeTasks.removeValue(forKey: task.taskIdentifier)
             task.cancel()
         }
+        restoreOnDiskState(itemID: itemID)
+    }
+
+    /// Drops a stale `.downloading` state (its task is gone) and re-derives every state from disk.
+    /// `refreshInstalledStates()` deliberately skips `.downloading` items, so the cancelled item must be
+    /// released first or its progress indicator would stay on screen forever.
+    private func restoreOnDiskState(itemID: String) {
         if itemID == "__custom__" {
             customDirectState = .notInstalled
-        } else {
-            refreshInstalledStates()
+            return
         }
+        if states[itemID]?.isDownloading == true { states[itemID] = .notInstalled }
+        refreshInstalledStates()
     }
 
     public func startDownload(itemID: String, url: URL, destURL: URL, expectedSHA256: String?) {
@@ -399,6 +499,9 @@ public final class ModelDownloadManager: ObservableObject {
             customDirectState = state
         } else {
             states[itemID] = state
+        }
+        if case .failed(let message) = state {
+            onDownloadFailed?(itemID, message)
         }
     }
 
@@ -447,11 +550,13 @@ public final class ModelDownloadManager: ObservableObject {
         }
     }
 
-    private func handleFailure(taskID: Int, message: String) {
+    private func handleFailure(taskID: Int, message: String, cancelled: Bool = false) {
         guard let meta = activeTasks.removeValue(forKey: taskID) else { return }
         taskByItemID.removeValue(forKey: meta.itemID)
-        if message.lowercased().contains("cancelled") {
-            refreshInstalledStates()
+        // A deliberate cancel is never an error (silent; just restore the on-disk state).
+        // Detected by the typed URL error code only — never by matching localized text.
+        if cancelled {
+            restoreOnDiskState(itemID: meta.itemID)
             return
         }
         setState(itemID: meta.itemID, state: .failed(message))

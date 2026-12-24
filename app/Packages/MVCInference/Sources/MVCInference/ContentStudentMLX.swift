@@ -69,8 +69,9 @@ public final class ContentStudentMLX {
         return State(stem: stem, conv: conv, k: k, v: v)
     }
 
-    private func headIndex(lookaheadMs: Int) -> Int {
-        lookaheadsMs.firstIndex(of: lookaheadMs) ?? (lookaheadsMs.count - 1)
+    /// The lookahead (ms) of the head that `lookaheadMs` resolves to (exact, else largest below, else smallest).
+    public func resolvedLookaheadMs(atMost lookaheadMs: Int) -> Int {
+        mvcResolveLookahead(lookaheadMs, available: lookaheadsMs).ms
     }
 
     private func backboneArrays(
@@ -189,8 +190,8 @@ public final class ContentStudentMLX {
 
     public func stepFromMel(_ melChunk: MLXArray, state: inout State, lookaheadMs: Int = 40) -> MLXArray {
         let n = melChunk.dim(1)
-        let d = lookaheadMs / MVCConstants.frameMs
-        let j = headIndex(lookaheadMs: lookaheadMs)
+        let (j, resolvedMs) = mvcResolveLookahead(lookaheadMs, available: lookaheadsMs)
+        let d = resolvedMs / MVCConstants.frameMs
         let fn = getCompiledStep(headIdx: j)
         let nStem = isConv2dStem ? 3 : 0
         let nb = blocks
@@ -232,12 +233,13 @@ public final class ContentStudentMLX {
 
     public func forwardFromMel(_ mel: MLXArray, lookaheadMs: Int = 40) -> MLXArray {
         let st = initState(batch: mel.dim(0))
-        let d = lookaheadMs / MVCConstants.frameMs
+        let (j, resolvedMs) = mvcResolveLookahead(lookaheadMs, available: lookaheadsMs)
+        let d = resolvedMs / MVCConstants.frameMs
         let T = mel.dim(1)
         let (h, _, _, _, _) = backboneArrays(
             mel, nvArr: MLXArray(Int32(0)), stemIn: st.stem, convIn: st.conv, kIn: st.k, vIn: st.v
         )
         let idx = minimum(MLXArray(0..<Int32(T)) + Int32(d), MLXArray(Int32(T - 1)))
-        return head(h[0..., idx, 0...], index: headIndex(lookaheadMs: lookaheadMs))
+        return head(h[0..., idx, 0...], index: j)
     }
 }

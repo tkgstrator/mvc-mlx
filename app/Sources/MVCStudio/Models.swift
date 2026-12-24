@@ -16,6 +16,17 @@ public struct VoiceModelProfile: Codable, Identifiable, Equatable, Sendable {
     public var defaultPitchSemitones: Double
     public var archBadge: String
     public var fileSizeMB: Double?
+    /// Filename of the base checkpoint a LoRA voice was trained from (nil for base voices and
+    /// for profiles saved before this field existed — `Codable` decodes a missing key as nil).
+    public var baseModelFilename: String?
+
+    /// `true` for LoRA-trained voices. Legacy profiles carry no explicit marker, so fall back to the
+    /// badge ("LoRA r16", "v6 48k LoRA") and the `_lora_` filename convention.
+    public var isLoRA: Bool {
+        if baseModelFilename != nil { return true }
+        if archBadge.localizedCaseInsensitiveContains("lora") { return true }
+        return (checkpointPath ?? "").localizedCaseInsensitiveContains("_lora_")
+    }
 
     public init(
         id: UUID = UUID(),
@@ -26,7 +37,8 @@ public struct VoiceModelProfile: Codable, Identifiable, Equatable, Sendable {
         targetHz: Double = 285.0,
         defaultPitchSemitones: Double = 0.0,
         archBadge: String = "v6 48k",
-        fileSizeMB: Double? = nil
+        fileSizeMB: Double? = nil,
+        baseModelFilename: String? = nil
     ) {
         self.id = id
         self.serverKey = serverKey
@@ -37,6 +49,7 @@ public struct VoiceModelProfile: Codable, Identifiable, Equatable, Sendable {
         self.defaultPitchSemitones = defaultPitchSemitones
         self.archBadge = archBadge
         self.fileSizeMB = fileSizeMB
+        self.baseModelFilename = baseModelFilename
     }
 }
 

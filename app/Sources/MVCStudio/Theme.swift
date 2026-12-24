@@ -99,6 +99,8 @@ struct ShadcnButtonStyle: ButtonStyle {
             .foregroundStyle(fg)
             .background(bg.opacity(configuration.isPressed ? 0.80 : 1.0))
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            // `.ghost` has a clear background; make the padding clickable, not just the glyphs.
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .stroke(strokeColor, lineWidth: 1)
@@ -161,5 +163,46 @@ struct VoiceAvatarView: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
         )
+    }
+}
+
+/// Small ↺ icon button: restores a single control to its default; dimmed + inert when already default.
+/// Reuse next to any slider/value (`ResetToDefaultButton(isDefault: …) { … }`).
+struct ResetToDefaultButton: View {
+    @Environment(\.colorScheme) private var scheme
+    let isDefault: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isDefault ? 0.3 : 1)
+        .disabled(isDefault)
+        .help("デフォルトに戻す")
+        .accessibilityLabel("デフォルトに戻す")
+    }
+}
+
+/// Flat text pill (single tinted fill, no stroke → never a box inside a box).
+struct TagPill: View {
+    @Environment(\.colorScheme) private var scheme
+    let text: String
+    var emphasized: Bool = false
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(emphasized ? ShadcnTheme.foreground(scheme) : ShadcnTheme.mutedForeground(scheme))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(ShadcnTheme.foreground(scheme).opacity(emphasized ? 0.13 : 0.07))
+            .clipShape(Capsule())
+            .lineLimit(1)
     }
 }

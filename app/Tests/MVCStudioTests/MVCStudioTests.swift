@@ -346,11 +346,13 @@ final class MVCStudioTests: XCTestCase {
         try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmpDir) }
 
-        let vm = StudioViewModel()
+        // Isolated manifest cache: the built-in catalog is under test, not whatever this machine synced last.
+        let vm = StudioViewModel(downloader: ModelDownloadManager(
+            weightsDirectory: tmpDir, manifestCacheURL: tmpDir.appendingPathComponent("models.cache.json")
+        ))
         vm.isEngineLoaded = false
         vm.didSkipInitialSetup = false
         vm.isRunningInitialSetup = false
-        vm.downloader.setWeightsDirectory(tmpDir)
 
         XCTAssertEqual(vm.downloader.missingRequiredCount, 3)
         XCTAssertTrue(vm.needsInitialSetup)
@@ -358,7 +360,7 @@ final class MVCStudioTests: XCTestCase {
 
         // Partial download progress should be weighted by MB
         vm.downloader.states = [
-            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "mvc_v6_base_jp_48k": .installed(sizeMB: 77.0),
             "content_student_v3": .installed(sizeMB: 36.0),
             "rmvpe_student": .downloading(progress: 4.1 / 6.0, writtenMB: 4.1, totalMB: 6.0),
         ]
@@ -433,8 +435,9 @@ final class MVCStudioTests: XCTestCase {
                 icon: .symbol("sparkles"),
                 targetHz: 270.0,
                 defaultPitchSemitones: 0.0,
-                archBadge: "v6 48k LoRA",
-                fileSizeMB: 77.0
+                archBadge: "LoRA r16",
+                fileSizeMB: 77.0,
+                baseModelFilename: "mvc_v6_base_48k.safetensors"
             ),
             VoiceModelProfile(
                 serverKey: "clear_voice",
@@ -459,16 +462,12 @@ final class MVCStudioTests: XCTestCase {
         ]
         vm.activeVoiceKey = "narrator_lora"
         vm.audio.isRunning = true
-        vm.audio.liveComputeMs = 16.5
-        vm.audio.liveRTF = 0.83
-        var wave = [Float](repeating: 0, count: 128)
-        for i in 0..<128 {
-            let t = Float(i) / 127.0
+        vm.audio.metrics.setDisplay(computeMs: 16.5, rtf: 0.83)
+        vm.audio.waveform.seed { i, isOutput in
+            let t = Float(i) / 199.0
             let env = sin(t * Float.pi) * (0.45 + 0.55 * abs(sin(t * 9.5 + 0.6)))
-            wave[i] = env * 0.24 * sin(t * 42.0)
+            return min(1, max(0, env * (isOutput ? 0.85 : 0.6)))
         }
-        vm.audio.outputWave = wave
-        vm.audio.inputWave = wave
 
         // LoRA sheet demo state
         vm.loraFolderURL = URL(fileURLWithPath: "/Users/studio/Dataset/speaker_clips_48k")
@@ -589,7 +588,7 @@ final class MVCStudioTests: XCTestCase {
         // Settings screenshots (Base Models + About)
         vm.weightsDirectory = "/Users/studio/Library/Application Support/MVCStudio/weights"
         vm.downloader.states = [
-            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "mvc_v6_base_jp_48k": .installed(sizeMB: 77.0),
             "content_student_v3": .installed(sizeMB: 36.0),
             "rmvpe_student": .downloading(progress: 0.68, writtenMB: 4.1, totalMB: 6.0),
         ]
@@ -613,7 +612,7 @@ final class MVCStudioTests: XCTestCase {
         vm.didSkipInitialSetup = false
         vm.initialSetupError = nil
         vm.downloader.states = [
-            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "mvc_v6_base_jp_48k": .installed(sizeMB: 77.0),
             "content_student_v3": .downloading(progress: 0.62, writtenMB: 22.3, totalMB: 36.0),
             "rmvpe_student": .notInstalled,
         ]

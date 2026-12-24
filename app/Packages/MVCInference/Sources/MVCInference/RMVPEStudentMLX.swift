@@ -45,6 +45,20 @@ func mvcMetaInts(_ p: [String: MLXArray], _ key: String) throws -> [Int] {
     return vals.map { Int($0) }
 }
 
+/// Resolves a requested lookahead to an available head: exact match, else the largest head below the
+/// request, else the smallest head. Returns `(index, resolvedMs)` so callers derive the frame delay from
+/// the head that actually runs (never from the unresolved request).
+func mvcResolveLookahead(_ requestedMs: Int, available: [Int]) -> (index: Int, ms: Int) {
+    if let i = available.firstIndex(of: requestedMs) { return (i, requestedMs) }
+    var best: (index: Int, ms: Int)?
+    for (i, ms) in available.enumerated() where ms <= requestedMs {
+        if best == nil || ms > best!.ms { best = (i, ms) }
+    }
+    if let best { return best }
+    guard let minMs = available.min(), let i = available.firstIndex(of: minMs) else { return (0, requestedMs) }
+    return (i, minMs)
+}
+
 // MARK: - RMVPEStudentMLX (3.16M Causal ConvNeXt Pitch Student)
 
 public final class RMVPEStudentMLX {
@@ -97,8 +111,9 @@ public final class RMVPEStudentMLX {
         return State(conv: conv)
     }
 
-    private func headIndex(lookaheadMs: Int) -> Int {
-        lookaheadsMs.firstIndex(of: lookaheadMs) ?? 0
+    /// The lookahead (ms) of the head that `lookaheadMs` resolves to.
+    public func resolvedLookaheadMs(atMost lookaheadMs: Int) -> Int {
+        mvcResolveLookahead(lookaheadMs, available: lookaheadsMs).ms
     }
 
     private func backbone(_ mel: MLXArray, conv: [MLXArray]) -> (MLXArray, [MLXArray]) {
@@ -160,8 +175,8 @@ public final class RMVPEStudentMLX {
 
     public func stepFromMel(_ melChunk: MLXArray, state: inout State, lookaheadMs: Int = 20) -> (MLXArray, MLXArray, MLXArray) {
         let n = melChunk.dim(1)
-        let d = lookaheadMs / MVCConstants.frameMs
-        let j = headIndex(lookaheadMs: lookaheadMs)
+        let (j, resolvedMs) = mvcResolveLookahead(lookaheadMs, available: lookaheadsMs)
+        let d = resolvedMs / MVCConstants.frameMs
         let fn = getCompiledStep(headIdx: j)
         var inputs: [MLXArray] = [melChunk]
         inputs.append(contentsOf: state.conv)
@@ -199,8 +214,8 @@ public final class RMVPEStudentMLX {
 
     public func forwardFromMel(_ mel: MLXArray, lookaheadMs: Int = 20) -> (MLXArray, MLXArray, MLXArray) {
         let st = initState(batch: mel.dim(0))
-        let d = lookaheadMs / MVCConstants.frameMs
-        let j = headIndex(lookaheadMs: lookaheadMs)
+        let (j, resolvedMs) = mvcResolveLookahead(lookaheadMs, available: lookaheadsMs)
+        let d = resolvedMs / MVCConstants.frameMs
         let T = mel.dim(1)
         let (h, _) = backbone(mel, conv: st.conv)
         let idx = minimum(MLXArray(0..<Int32(T)) + Int32(d), MLXArray(Int32(T - 1)))
