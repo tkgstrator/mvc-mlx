@@ -30,7 +30,8 @@ Streaming (``step``) -- "ContPhase":
 
 * ``past_ms`` of history frames are prepended; ``enc_p`` + ``flow`` run on the whole window (192ch, cheap),
   ``dec`` only on ``dec_left_frames + F + L`` frames.
-* Latent noise ``z_p = m + exp(logs) * n * 0.66666`` uses a counter-based (SplitMix64 + Box-Muller) Gaussian keyed
+* Latent noise ``z_p = m + exp(logs) * n * z_scale`` (``z_scale`` defaults to the training value ``Z_SCALE = 0.66666``;
+  the Swift app ships ``0.35`` -- pass ``z_scale=0.35`` for same-condition evaluation) uses a counter-based (SplitMix64 + Box-Muller) Gaussian keyed
   by the *global* frame index, so overlapping frames of adjacent windows see identical noise (and ``forward`` with
   ``noise=None`` uses the very same draw).
 * The NSF harmonic source is strictly causal: a float64 phase accumulator ``_phase`` advances only by the ``F``
@@ -78,6 +79,8 @@ LRELU_SLOPE = 0.1
 POST_SLOPE = 0.01  # F.leaky_relu default before conv_post
 SINE_AMP = 0.1
 NOISE_STD = 0.003
+# Training / reference value (parity tests compare against it). The Swift app infers with 0.35 by default
+# (MVCV6Vits48MLX.defaultZScale); see docs/EXPERIMENTS.md.
 Z_SCALE = 0.66666
 #: noise_convs strides (prod(ups[i+1:]))
 NOISE_STRIDES: Tuple[int, ...] = tuple(int(np.prod(UPS[i + 1:])) if i + 1 < len(UPS) else 1 for i in range(len(UPS)))
@@ -85,6 +88,8 @@ NOISE_STRIDES: Tuple[int, ...] = tuple(int(np.prod(UPS[i + 1:])) if i + 1 < len(
 #: Analytic one-sided RF from the input of stage 1 / 2 / 3 to the output is ~469 / 189 / 65 samples.
 CROP_MARGIN_OUT: Dict[int, int] = {1: 960, 2: 480, 3: 192}
 IGNORED_PREFIXES: Tuple[str, ...] = ("enc_q.",)
+#: wrapper prefixes stripped from checkpoint keys (``torch.compile`` and DDP / DataParallel)
+WRAPPER_PREFIXES: Tuple[str, ...] = ("_orig_mod.", "module.")
 #: MRF kernel strategy per decoder stage (measured fastest on M1 Ultra at streaming crop sizes):
 #: ``i2c`` = per-branch strided im2col + matmul (short, wide), ``grouped`` = 3 branches as one grouped conv1d,
 #: ``sep`` = per-branch conv1d (long, narrow).
@@ -210,19 +215,35 @@ def har_source_contphase(f0_rvc: np.ndarray, noise: np.ndarray, phase0: float, l
 
 
 # =========================================================================== weight accounting / extraction
+def strip_wrapper_prefix(key: str) -> str:
+    """Remove (possibly nested) leading ``_orig_mod.`` / ``module.`` wrappers and inner ``._orig_mod.`` segments."""
+    kk = key
+    changed = True
+    while changed:
+        changed = False
+        for pre in WRAPPER_PREFIXES:
+            if kk.startswith(pre):
+                kk = kk[len(pre):]
+                changed = True
+    return kk.replace("._orig_mod.", ".")
+
+
+def normalize_state_keys(sd: Mapping[str, Any]) -> Dict[str, Any]:
+    """Strip ``_orig_mod.`` / ``module.`` wrappers; raises on collisions (two wrapped copies of one tensor)."""
+    out: Dict[str, Any] = {}
+    for k, v in sd.items():
+        kk = strip_wrapper_prefix(k)
+        if kk in out:
+            raise ValueError(f"duplicate tensor after stripping wrapper prefixes: {kk!r}")
+        out[kk] = v
+    return out
+
+
 class _StateReader:
     """Strict state-dict consumer: every tensor must be read exactly once (``finish()`` raises otherwise)."""
 
     def __init__(self, sd: Mapping[str, Any]):
-        clean: Dict[str, np.ndarray] = {}
-        for k, v in sd.items():
-            kk = k
-            while kk.startswith("_orig_mod."):
-                kk = kk[len("_orig_mod."):]
-            kk = kk.replace("._orig_mod.", ".")
-            if kk in clean:
-                raise ValueError(f"duplicate tensor after stripping _orig_mod.: {kk!r}")
-            clean[kk] = _to_np(v)
+        clean: Dict[str, np.ndarray] = {k: _to_np(v) for k, v in normalize_state_keys(sd).items()}
         self.ignored = sorted(k for k in clean if k.startswith(IGNORED_PREFIXES))
         self.sd = {k: v for k, v in clean.items() if not k.startswith(IGNORED_PREFIXES)}
         self.used: set = set()
@@ -280,15 +301,34 @@ def _lin_w(w: np.ndarray, dt) -> "mx.array":
     return _arr(np.asarray(w).reshape(w.shape[0], w.shape[1]).T, dt)
 
 
-def extract_params(sd: Mapping[str, Any], *, sid: int = 0, front_dtype="float32", dec_dtype="float16",
-                   mrf_modes: Sequence[str] = DEFAULT_MRF_MODES) -> Tuple[dict, Tuple[float, float], Dict[str, Any]]:
-    """Return ``(params, (src_w, src_b), info)``; raises on missing / unexpected / unapplied tensors."""
-    r = _StateReader(sd)
-    fdt, ddt = _dtype(front_dtype), _dtype(dec_dtype)
-    emb_g = r.take("emb_g.weight")
+def resolve_speaker_vector(emb_g: np.ndarray, sid: int = 0, g_override: Optional[np.ndarray] = None) -> np.ndarray:
+    """float64 ``[GIN]`` speaker vector: ``g_override`` (e.g. ``mean_g`` / medoid / anchor) or ``emb_g[sid]``."""
+    emb_g = np.asarray(emb_g, np.float64)
+    if emb_g.ndim != 2 or emb_g.shape[1] != GIN:
+        raise ValueError(f"emb_g must be [N, {GIN}], got {emb_g.shape}")
+    if g_override is not None:
+        g = np.asarray(g_override, np.float64).reshape(-1)
+        if g.shape != (GIN,):
+            raise ValueError(f"g_override must have {GIN} elements, got shape {np.shape(g_override)}")
+        if not np.all(np.isfinite(g)):
+            raise ValueError("g_override contains non-finite values")
+        return g
     if not 0 <= int(sid) < emb_g.shape[0]:
         raise ValueError(f"sid={sid} out of range for emb_g with {emb_g.shape[0]} speakers")
-    g = emb_g[int(sid)]  # [256]
+    return emb_g[int(sid)]
+
+
+def extract_params(sd: Mapping[str, Any], *, sid: int = 0, g_override: Optional[np.ndarray] = None,
+                   front_dtype="float32", dec_dtype="float16",
+                   mrf_modes: Sequence[str] = DEFAULT_MRF_MODES) -> Tuple[dict, Tuple[float, float], Dict[str, Any]]:
+    """Return ``(params, (src_w, src_b), info)``; raises on missing / unexpected / unapplied tensors.
+
+    The speaker vector folded (in float64) into the flow ``in_layers`` biases and ``dec.conv_pre`` bias is
+    ``g_override`` when given (any ``[256]`` vector, e.g. ``mean_g`` or a medoid), else ``emb_g[sid]``.
+    """
+    r = _StateReader(sd)
+    fdt, ddt = _dtype(front_dtype), _dtype(dec_dtype)
+    g = resolve_speaker_vector(r.take("emb_g.weight"), sid, g_override)  # [256] float64
 
     # ---------------------------------------------------------------- enc_p
     pe = "enc_p"
@@ -587,12 +627,17 @@ def _dec(p: dict, z: "mx.array", har: "mx.array", crop: Optional[Tuple[int, int]
 class MVCV6Vits48MLX:
     """MVC v6 48 kHz VITS (enc_p + flow + 512ch NSF-HiFiGAN) on Apple Silicon MLX with ContPhase streaming."""
 
-    def __init__(self, raw_state: Mapping[str, Any], *, sid: int = 0, dtype: str = "float16",
+    def __init__(self, raw_state: Optional[Mapping[str, Any]], *, sid: int = 0,
+                 g_override: Optional[np.ndarray] = None, dtype: str = "float16",
                  front_dtype: Optional[str] = "float32", compile_model: bool = True, past_ms: float = 600.0,
                  dec_left_frames: int = 8, mrf_modes: Sequence[str] = DEFAULT_MRF_MODES, noise_seed: int = 1234,
-                 voice_name: str = "base", crop_stages: bool = True):
+                 voice_name: str = "base", crop_stages: bool = True, z_scale: float = Z_SCALE,
+                 prefolded: Optional[Tuple[dict, Tuple[float, float]]] = None):
+        """``raw_state``: PyTorch state dict (folded here with ``sid`` / ``g_override``), or ``None`` together with
+        ``prefolded=(params, src_lin)`` (e.g. parsed back from an exported ``.safetensors``)."""
         if mx is None:
             raise ImportError("mlx is required for MVCV6Vits48MLX")
+        self.z_scale = float(z_scale)
         self.dtype = _dtype(dtype)
         self.front_dtype = _dtype(front_dtype) if front_dtype is not None else self.dtype
         self.compile_model = bool(compile_model)
@@ -605,8 +650,16 @@ class MVCV6Vits48MLX:
         self.noise_seed = int(noise_seed)
         self._fns: Dict[tuple, Any] = {}
         self._voices: Dict[str, Tuple[dict, Tuple[float, float]]] = {}
-        params, src, info = extract_params(raw_state, sid=sid, front_dtype=self.front_dtype, dec_dtype=self.dtype,
-                                           mrf_modes=self.mrf_modes)
+        if prefolded is not None:
+            if raw_state is not None:
+                raise ValueError("pass either raw_state or prefolded, not both")
+            params, src = prefolded
+            info = {"prefolded": True}
+        else:
+            if raw_state is None:
+                raise ValueError("raw_state is required when prefolded is not given")
+            params, src, info = extract_params(raw_state, sid=sid, g_override=g_override, front_dtype=self.front_dtype,
+                                               dec_dtype=self.dtype, mrf_modes=self.mrf_modes)
         self.weight_info = info
         self._voices[voice_name] = (params, src)
         self.params, self.src_lin = params, src
@@ -634,9 +687,10 @@ class MVCV6Vits48MLX:
     def from_checkpoint(cls, ckpt_path: "str | Path", **kwargs) -> "MVCV6Vits48MLX":
         return cls(cls.load_state(ckpt_path), **kwargs)
 
-    def preload_voice(self, name: str, ckpt_path: "str | Path | Mapping[str, Any]", *, sid: int = 0) -> None:
-        params, src, _ = extract_params(self.load_state(ckpt_path), sid=sid, front_dtype=self.front_dtype,
-                                        dec_dtype=self.dtype, mrf_modes=self.mrf_modes)
+    def preload_voice(self, name: str, ckpt_path: "str | Path | Mapping[str, Any]", *, sid: int = 0,
+                      g_override: Optional[np.ndarray] = None) -> None:
+        params, src, _ = extract_params(self.load_state(ckpt_path), sid=sid, g_override=g_override,
+                                        front_dtype=self.front_dtype, dec_dtype=self.dtype, mrf_modes=self.mrf_modes)
         self._voices[name] = (params, src)
 
     def switch_voice(self, name: str) -> None:
@@ -702,31 +756,36 @@ class MVCV6Vits48MLX:
             return n[0].T.copy()
         return n.reshape(T, INTER)
 
-    def forward(self, ph, f0, uv, *, noise=None, har_noise=None) -> "mx.array":
+    def forward(self, ph, f0, uv, *, noise=None, har_noise=None, z_scale: Optional[float] = None) -> "mx.array":
         """Full-utterance ``Synthesizer.infer``: ``ph [T, 768]`` / ``f0, uv [T]`` -> ``[1, T * 480]`` float32.
 
         ``noise``: ``[1, 192, T]`` (torch ``randn_like(m_p)`` layout) or ``[T, 192]``; ``har_noise``: ``[T*480]`` or
-        ``[1, T*480, 1]``. ``None`` -> the same keyed deterministic draws the streamer uses.
+        ``[1, T*480, 1]``. ``None`` -> the same keyed deterministic draws the streamer uses. ``z_scale`` overrides the
+        instance latent-noise scale for this call (``None`` -> ``self.z_scale``).
         """
+        zs = self.z_scale if z_scale is None else float(z_scale)
         ph, f0r = self._prep_inputs(ph, f0, uv)
         T = ph.shape[0]
         zn = self._noise_nlc(noise, T)
         har = self.har_source(f0r, None if har_noise is None else _to_np(har_noise))
-        fn = self._maybe_compile(("fwd", T), self._forward_graph)
+        fn = self._maybe_compile(("fwd", T, zs), self._make_forward_graph(zs))
         return fn(self.params, mx.array(ph[None]), mx.array(f0_to_coarse_np(f0r)[None]), mx.array(zn[None]),
                   mx.array(har[None]))
 
     @staticmethod
-    def _forward_graph(p, ph, pitch, zn, har):
-        m, logs = _enc_p(p["front"], ph, pitch)
-        z_p = m + mx.exp(logs) * zn * Z_SCALE
-        z = _flow_reverse(p["front"], z_p)
-        y, _ = _dec(p["dec"], z, har)
-        return y
+    def _make_forward_graph(z_scale: float):
+        def _forward_graph(p, ph, pitch, zn, har):
+            m, logs = _enc_p(p["front"], ph, pitch)
+            z_p = m + mx.exp(logs) * zn * z_scale
+            z = _flow_reverse(p["front"], z_p)
+            y, _ = _dec(p["dec"], z, har)
+            return y
+
+        return _forward_graph
 
     # ------------------------------------------------------------------ streaming
-    def _get_step_fn(self, hist: int, skip_h: int, fresh: int, look: int, xf: int, do_xf: bool):
-        key = ("step", hist, skip_h, fresh, look, xf, do_xf, self.crop_stages)
+    def _get_step_fn(self, hist: int, skip_h: int, fresh: int, look: int, xf: int, do_xf: bool, z_scale: float):
+        key = ("step", hist, skip_h, fresh, look, xf, do_xf, self.crop_stages, z_scale)
         fn = self._fns.get(key)
         if fn is not None:
             return fn
@@ -736,7 +795,7 @@ class MVCV6Vits48MLX:
 
         def _fn(p, ph, pitch, zn, har, prev_tail, xw):
             m, logs = _enc_p(p["front"], ph, pitch)
-            z_p = m + mx.exp(logs) * zn * Z_SCALE
+            z_p = m + mx.exp(logs) * zn * z_scale
             z = _flow_reverse(p["front"], z_p)
             y, off = _dec(p["dec"], z[:, skip_h:], har, crop=crop)
             out = y[:, a - off:b - off]
@@ -765,12 +824,15 @@ class MVCV6Vits48MLX:
         self.reset()
         return time.perf_counter() - t0
 
-    def step(self, ph_chunk, f0_chunk, uv_chunk, lookahead_frames: int = 6, crossfade_ms: float = 5.0) -> "mx.array":
+    def step(self, ph_chunk, f0_chunk, uv_chunk, lookahead_frames: int = 6, crossfade_ms: float = 5.0,
+             z_scale: Optional[float] = None) -> "mx.array":
         """``F + L`` frames in (``ph [F+L, 768]``, ``f0 / uv [F+L]``) -> ``[1, F * 480]`` float32 out.
 
         Only the first ``F`` frames are committed (history, phase, frame counter); the ``L`` lookahead frames are
-        rendered and their first ``crossfade_ms`` kept as the seam tail for the next call.
+        rendered and their first ``crossfade_ms`` kept as the seam tail for the next call. ``z_scale`` overrides
+        ``self.z_scale`` for this chunk (keep it constant within a stream: history frames are re-synthesised).
         """
+        zs = self.z_scale if z_scale is None else float(z_scale)
         ph, f0r = self._prep_inputs(ph_chunk, f0_chunk, uv_chunk)
         uv = (f0r > 0).astype(np.float32)
         look = int(lookahead_frames)
@@ -799,7 +861,7 @@ class MVCV6Vits48MLX:
         else:
             xw = mx.zeros((1, 0), mx.float32)
             prev_tail = mx.zeros((1, 0), mx.float32)
-        fn = self._get_step_fn(hist, skip_h, fresh, look, xf, do_xf)
+        fn = self._get_step_fn(hist, skip_h, fresh, look, xf, do_xf, zs)
         out, tail = fn(self.params, mx.array(ph_win[None]), mx.array(f0_to_coarse_np(f0_win)[None]),
                        mx.array(zn_win[None]), mx.array(har_win[None]), prev_tail, xw)
 

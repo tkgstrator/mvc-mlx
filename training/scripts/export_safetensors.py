@@ -4,7 +4,8 @@ End-users of the native macOS SwiftUI app (MVCStudio) need ZERO Python / PyTorch
 download the resulting `.safetensors` files directly via `models.json` and load them with
 `MLX.loadArrays(url:)` in Pure Swift.
 
-All weight-norm parametrizations, speaker embeddings (`emb_g[sid]`), Flow channel flips,
+All weight-norm parametrizations, speaker embeddings (`emb_g[sid]`, `--g-vec-npy` override or `--emb-mode mean`),
+Flow channel flips,
 Polyphase ConvTranspose rearrangements, and MRF branch layouts are pre-folded in float64 here
 so Swift runtime loading is instant (<50 ms) and bit-exact with Python MLX.
 
@@ -14,20 +15,25 @@ Usage:
     --rmvpe   .build/mvc-stage2-weights/rmvpe_student_best.pt \
     --v6      .build/mvc-stage2-weights/mvc_v6_pureon_voice_48k_infer_fp16.pt \
     --out-dir /tmp/mvc-swift-weights
+
+Every v6 tensor is validated (exact key set, shape, dtype, finiteness) against the f0G48k topology before saving;
+``module.`` (DDP) and ``_orig_mod.`` (torch.compile) key prefixes are stripped when reading checkpoints.
 """
 from __future__ import annotations
 
 import argparse
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import mlx.core as mx  # noqa: E402
+import numpy as np  # noqa: E402
 from neon_vc import mvc_frontends_mlx as FE  # noqa: E402
+from neon_vc import mvc_v6_safetensors as VS  # noqa: E402
 from neon_vc import mvc_v6_vits48_mlx as V6  # noqa: E402
 
 
@@ -62,82 +68,59 @@ def export_rmvpe_student(ckpt_path: Path, out_path: Path, dtype: str = "float16"
     print(f"[export] RMVPEStudent ({model.blocks} blk, {dtype}) -> {out_path} ({mb:.2f} MB, {len(tensors)} tensors)")
 
 
+def load_g_vector(path: Optional[Path]) -> Optional[np.ndarray]:
+    """Load a ``[256]`` speaker vector override (``.npy``) as float64, validating shape and finiteness."""
+    if path is None:
+        return None
+    g = np.load(str(path), allow_pickle=False)
+    g = np.asarray(g, dtype=np.float64).reshape(-1) if np.asarray(g).size == V6.GIN else np.asarray(g)
+    if g.shape != (V6.GIN,):
+        raise ValueError(f"--g-vec-npy must hold exactly {V6.GIN} values, got shape {np.shape(g)}")
+    if not np.all(np.isfinite(g)):
+        raise ValueError("--g-vec-npy contains non-finite values")
+    return g
+
+
+def resolve_g_override(raw_sd: Dict[str, Any], *, emb_mode: str = "sid",
+                       g_vec: Optional[np.ndarray] = None) -> Optional[np.ndarray]:
+    """``g_vec`` wins; ``emb_mode='mean'`` folds ``mean_g`` (mean of all ``emb_g`` rows); ``'sid'`` -> ``None``."""
+    if g_vec is not None:
+        return g_vec
+    if emb_mode == "mean":
+        emb = np.asarray(V6._to_np(raw_sd["emb_g.weight"]), np.float64)
+        return emb.mean(axis=0)
+    if emb_mode != "sid":
+        raise ValueError(f"unknown emb_mode {emb_mode!r}")
+    return None
+
+
 def export_v6_vits48(
     ckpt_path: Path,
     out_path: Path,
     *,
     sid: int = 0,
+    g_override: Optional[np.ndarray] = None,
+    emb_mode: str = "sid",
     front_dtype: str = "float32",
     dec_dtype: str = "float16",
-) -> None:
-    raw_sd = V6.MVCV6Vits48MLX.load_state(ckpt_path)
-    # Use clean per-branch standard conv1d ("sep") across all 4 stages for universal mlx-swift compatibility & parity,
-    # while keeping exact polyphase ConvTranspose1d and exact noise_convs matmuls!
-    params, (src_w, src_b), info = V6.extract_params(
-        raw_sd,
-        sid=sid,
-        front_dtype=front_dtype,
-        dec_dtype=dec_dtype,
-        mrf_modes=("i2c", "grouped", "sep", "sep"),
-    )
-    t: Dict[str, mx.array] = {}
-    front: Dict[str, Any] = params["front"]
-    t["front.emb_w"] = front["emb_w"]
-    t["front.emb_b"] = front["emb_b"]
-    t["front.pitch_emb"] = front["pitch_emb"]
-    t["front.proj_w"] = front["proj_w"]
-    t["front.proj_b"] = front["proj_b"]
-    for i, ly in enumerate(front["layers"]):
-        for k, v in ly.items():
-            t[f"front.l{i}.{k}"] = v
-    for fi, fl in enumerate(front["flows"]):
-        t[f"flow.f{fi}.pre_w"] = fl["pre_w"]
-        t[f"flow.f{fi}.pre_b"] = fl["pre_b"]
-        t[f"flow.f{fi}.post_w"] = fl["post_w"]
-        t[f"flow.f{fi}.post_b"] = fl["post_b"]
-        for li in range(V6.FLOW_LAYERS):
-            t[f"flow.f{fi}.in_w.{li}"] = fl["in_w"][li]
-            t[f"flow.f{fi}.in_b.{li}"] = fl["in_b"][li]
-            t[f"flow.f{fi}.rs_w.{li}"] = fl["rs_w"][li]
-            t[f"flow.f{fi}.rs_b.{li}"] = fl["rs_b"][li]
-
-    dec: Dict[str, Any] = params["dec"]
-    t["dec.pre_w"] = dec["pre_w"]
-    t["dec.pre_b"] = dec["pre_b"]
-    t["dec.post_w"] = dec["post_w"]
-    t["dec.src_lin"] = mx.array([src_w, src_b], dtype=mx.float32)
-
-    mrf_mode_codes = []
-    for si, st in enumerate(dec["stages"]):
-        t[f"dec.s{si}.up_w"] = st["up_w"]
-        t[f"dec.s{si}.up_b"] = st["up_b"]
-        t[f"dec.s{si}.nz_w"] = st["nz_w"]
-        t[f"dec.s{si}.nz_b"] = st["nz_b"]
-        if "mrf" in st:
-            mrf_mode_codes.append(1)  # grouped
-            for di, ly in enumerate(st["mrf"]):
-                t[f"dec.s{si}.mrf.d{di}.c1_w"] = ly["c1_w"]
-                t[f"dec.s{si}.mrf.d{di}.c1_b"] = ly["c1_b"]
-                t[f"dec.s{si}.mrf.d{di}.c2_w"] = ly["c2_w"]
-                t[f"dec.s{si}.mrf.d{di}.c2_b"] = ly["c2_b"]
-        else:
-            is_i2c = st["rb"][0]["c1_w"][0].ndim == 2
-            mrf_mode_codes.append(2 if is_i2c else 0)  # 2=i2c, 0=sep
-            for bi, rb in enumerate(st["rb"]):
-                for di in range(len(V6.RB_DILATIONS)):
-                    t[f"dec.s{si}.rb{bi}.d{di}.c1_w"] = rb["c1_w"][di]
-                    t[f"dec.s{si}.rb{bi}.d{di}.c1_b"] = rb["c1_b"][di]
-                    t[f"dec.s{si}.rb{bi}.d{di}.c2_w"] = rb["c2_w"][di]
-                    t[f"dec.s{si}.rb{bi}.d{di}.c2_b"] = rb["c2_b"][di]
-
-    t["meta.mrf_modes"] = mx.array(mrf_mode_codes, dtype=mx.int32)
-    t["meta.sr"] = mx.array([V6.SR_48K], dtype=mx.int32)
-    t["meta.hop"] = mx.array([V6.HOP_48K], dtype=mx.int32)
-
+) -> Dict[str, Any]:
+    """Fold ``emb_g[sid]`` (or ``g_override`` / ``mean_g``) and write a validated pre-folded ``.safetensors``."""
+    raw_sd = V6.normalize_state_keys(V6.MVCV6Vits48MLX.load_state(ckpt_path))
+    g = resolve_g_override(raw_sd, emb_mode=emb_mode, g_vec=g_override)
+    # Stage-1 grouped conv + per-branch "sep" conv1d on the long stages keeps universal mlx-swift compatibility &
+    # parity, while keeping exact polyphase ConvTranspose1d and exact noise_convs matmuls.
+    params, src, info = V6.extract_params(raw_sd, sid=sid, g_override=g, front_dtype=front_dtype,
+                                          dec_dtype=dec_dtype, mrf_modes=VS.EXPORT_MRF_MODES)
+    info = {**info, "g_norm": float(np.linalg.norm(V6.resolve_speaker_vector(V6._to_np(raw_sd["emb_g.weight"]), sid, g))),
+            "g_source": "override" if g is not None else f"sid={int(sid)}"}
+    t = VS.flatten_v6_params(params, src)
+    VS.validate_v6_tensors(t, VS.EXPORT_MRF_MODES, front_dtype=front_dtype, dec_dtype=dec_dtype)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     mx.save_safetensors(str(out_path), t)
     mb = out_path.stat().st_size / (1024 * 1024)
-    print(f"[export] MVCV6Vits48 (consumed={info['consumed']}, front={front_dtype}, dec={dec_dtype}) -> {out_path} ({mb:.2f} MB, {len(t)} tensors)")
+    print(f"[export] MVCV6Vits48 (consumed={info['consumed']}, g={info['g_source']} |g|={info['g_norm']:.3f}, "
+          f"front={front_dtype}, dec={dec_dtype}) -> {out_path} ({mb:.2f} MB, {len(t)} tensors)")
+    return info
 
 
 def main() -> int:
@@ -148,16 +131,25 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, required=True)
     ap.add_argument("--dtype", choices=("float16", "float32"), default="float16")
     ap.add_argument("--front-dtype", choices=("float16", "float32"), default="float32")
-    ap.add_argument("--sid", type=int, default=0)
+    ap.add_argument("--sid", type=int, default=0, help="emb_g row folded into the speaker biases (default 0)")
+    ap.add_argument("--g-vec-npy", type=Path, default=None,
+                    help="optional .npy with a 256-dim speaker vector (mean_g / medoid / anchor) overriding --sid")
+    ap.add_argument("--emb-mode", choices=("sid", "mean"), default="sid",
+                    help="'mean' folds mean_g = mean(emb_g rows); ignored when --g-vec-npy is given")
+    ap.add_argument("--out-name", default=None, help="output filename for a single --v6 checkpoint")
     args = ap.parse_args()
+    if args.out_name and len(args.v6) != 1:
+        ap.error("--out-name requires exactly one --v6 checkpoint")
+    g_vec = load_g_vector(args.g_vec_npy)
 
     if args.content:
         export_content_student(args.content, args.out_dir / "content_student_v3.safetensors", dtype=args.dtype)
     if args.rmvpe:
         export_rmvpe_student(args.rmvpe, args.out_dir / "rmvpe_student.safetensors", dtype=args.dtype)
     for v6p in args.v6:
-        name = v6p.stem.replace("_infer_fp16", "") + ".safetensors"
-        export_v6_vits48(v6p, args.out_dir / name, sid=args.sid, front_dtype=args.front_dtype, dec_dtype=args.dtype)
+        name = args.out_name or (v6p.stem.replace("_infer_fp16", "") + ".safetensors")
+        export_v6_vits48(v6p, args.out_dir / name, sid=args.sid, g_override=g_vec, emb_mode=args.emb_mode,
+                         front_dtype=args.front_dtype, dec_dtype=args.dtype)
     return 0
 
 
