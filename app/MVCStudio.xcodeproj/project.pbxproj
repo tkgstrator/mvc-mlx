@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A100000000000000000F2004 /* MultiBaseResolutionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F2003 /* MultiBaseResolutionTests.swift */; };
+		A100000000000000000F2002 /* AdapterBaseResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000F2001 /* AdapterBaseResolver.swift */; };
 		A10000000000000000000065 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000064 /* AudioDeviceManager.swift */; };
 		A10000000000000000000067 /* Dialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000066 /* Dialogs.swift */; };
 		A10000000000000000000069 /* LiveAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000068 /* LiveAudioEngine.swift */; };
@@ -54,6 +56,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A100000000000000000F2003 /* MultiBaseResolutionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiBaseResolutionTests.swift; sourceTree = "<group>"; };
+		A100000000000000000F2001 /* AdapterBaseResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterBaseResolver.swift; sourceTree = "<group>"; };
 		A10000000000000000000064 /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceManager.swift; sourceTree = "<group>"; };
 		A10000000000000000000066 /* Dialogs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dialogs.swift; sourceTree = "<group>"; };
 		A10000000000000000000068 /* LiveAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioEngine.swift; sourceTree = "<group>"; };
@@ -150,6 +154,7 @@
 				A100000000000000000F0071 /* VoicesSectionView.swift */,
 				A100000000000000000F0081 /* AudioExportFormat.swift */,
 				A100000000000000000F0091 /* StudioViewModel+Latency.swift */,
+				A100000000000000000F2001 /* AdapterBaseResolver.swift */,
 			);
 			path = Sources/MVCStudio;
 			sourceTree = "<group>";
@@ -171,6 +176,7 @@
 				A100000000000000000F10A1 /* LiveControlsTests.swift */,
 				A100000000000000000F10B1 /* LatencyPresetUITests.swift */,
 				A100000000000000000F10C1 /* DownloadCancelTests.swift */,
+				A100000000000000000F2003 /* MultiBaseResolutionTests.swift */,
 			);
 			path = Tests/MVCStudioTests;
 			sourceTree = "<group>";
@@ -328,6 +334,7 @@
 				A100000000000000000F0072 /* VoicesSectionView.swift in Sources */,
 				A100000000000000000F0082 /* AudioExportFormat.swift in Sources */,
 				A100000000000000000F0092 /* StudioViewModel+Latency.swift in Sources */,
+				A100000000000000000F2002 /* AdapterBaseResolver.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -340,6 +347,7 @@
 				A100000000000000000F10A2 /* LiveControlsTests.swift in Sources */,
 				A100000000000000000F10B2 /* LatencyPresetUITests.swift in Sources */,
 				A100000000000000000F10C2 /* DownloadCancelTests.swift in Sources */,
+				A100000000000000000F2004 /* MultiBaseResolutionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

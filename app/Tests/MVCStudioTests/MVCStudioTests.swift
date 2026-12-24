@@ -346,11 +346,13 @@ final class MVCStudioTests: XCTestCase {
         try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmpDir) }
 
-        let vm = StudioViewModel()
+        // Isolated manifest cache: the built-in catalog is under test, not whatever this machine synced last.
+        let vm = StudioViewModel(downloader: ModelDownloadManager(
+            weightsDirectory: tmpDir, manifestCacheURL: tmpDir.appendingPathComponent("models.cache.json")
+        ))
         vm.isEngineLoaded = false
         vm.didSkipInitialSetup = false
         vm.isRunningInitialSetup = false
-        vm.downloader.setWeightsDirectory(tmpDir)
 
         XCTAssertEqual(vm.downloader.missingRequiredCount, 3)
         XCTAssertTrue(vm.needsInitialSetup)
@@ -358,7 +360,7 @@ final class MVCStudioTests: XCTestCase {
 
         // Partial download progress should be weighted by MB
         vm.downloader.states = [
-            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "mvc_v6_base_jp_48k": .installed(sizeMB: 77.0),
             "content_student_v3": .installed(sizeMB: 36.0),
             "rmvpe_student": .downloading(progress: 4.1 / 6.0, writtenMB: 4.1, totalMB: 6.0),
         ]
@@ -586,7 +588,7 @@ final class MVCStudioTests: XCTestCase {
         // Settings screenshots (Base Models + About)
         vm.weightsDirectory = "/Users/studio/Library/Application Support/MVCStudio/weights"
         vm.downloader.states = [
-            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "mvc_v6_base_jp_48k": .installed(sizeMB: 77.0),
             "content_student_v3": .installed(sizeMB: 36.0),
             "rmvpe_student": .downloading(progress: 0.68, writtenMB: 4.1, totalMB: 6.0),
         ]
@@ -610,7 +612,7 @@ final class MVCStudioTests: XCTestCase {
         vm.didSkipInitialSetup = false
         vm.initialSetupError = nil
         vm.downloader.states = [
-            "mvc_v6_base_48k": .installed(sizeMB: 77.0),
+            "mvc_v6_base_jp_48k": .installed(sizeMB: 77.0),
             "content_student_v3": .downloading(progress: 0.62, writtenMB: 22.3, totalMB: 36.0),
             "rmvpe_student": .notInstalled,
         ]

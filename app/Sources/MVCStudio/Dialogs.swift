@@ -556,10 +556,9 @@ struct LoRATrainSheet: View {
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
                             Picker("", selection: $vm.loraConfig.steps) {
+                                Text("100").tag(100)
                                 Text("200").tag(200)
                                 Text("400").tag(400)
-                                Text("1000").tag(1000)
-                                Text("2000").tag(2000)
                             }
                             .labelsHidden()
                             .frame(width: 82)

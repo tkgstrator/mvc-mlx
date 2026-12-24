@@ -78,7 +78,13 @@ public final class MVCV6Vits48MLX {
     public static let postSlope: Float = 0.01
     public static let sineAmp: Float = 0.1
     public static let noiseStd: Float = 0.003
-    public static let zScale: Float = 0.66666
+    /// Inference default for the latent noise scale (`z_p = m + exp(logs) * n * zScale`).
+    /// Lowered from the training value 0.66666 after paired listening / objective tests
+    /// (see docs/EXPERIMENTS.md, "Inference zScale default").
+    public static let defaultZScale: Float = 0.35
+    /// Value used in training and by the Python reference (`training/neon_vc/mvc_v6_vits48_mlx.py` `Z_SCALE`);
+    /// golden parity tests construct the model with this value.
+    public static let referenceZScale: Float = 0.66666
     public static let cropMarginOut: [Int: Int] = [1: 960, 2: 480, 3: 192]
 
     public struct VoiceWeights {
@@ -120,6 +126,9 @@ public final class MVCV6Vits48MLX {
     public let decLeftFrames: Int
     public let noiseSeed: Int
     public let cropStages: Bool
+    /// Latent noise scale, fixed per instance. It is a compile-time constant of this instance's compiled
+    /// steady-state graphs (`compiledStepFns` is per instance), so `switchVoice()` never recompiles.
+    public let zScale: Float
 
     // Streaming ContPhase state
     private var histPh: [Float] = []
@@ -137,9 +146,12 @@ public final class MVCV6Vits48MLX {
         pastMs: Double = 600.0,
         decLeftFrames: Int = 8,
         noiseSeed: Int = 1234,
-        cropStages: Bool = true
+        cropStages: Bool = true,
+        zScale: Float = MVCV6Vits48MLX.defaultZScale,
+        baseURL: URL? = nil,
+        expectedBaseSHA256: String? = nil
     ) throws {
-        let w = try Self.loadWeights(url: safetensorsURL)
+        let w = try Self.loadWeights(url: safetensorsURL, baseURL: baseURL, expectedBaseSHA256: expectedBaseSHA256)
         self.weights = w
         self.activeVoice = voiceName
         self.voicesMap[voiceName] = w
@@ -147,35 +159,158 @@ public final class MVCV6Vits48MLX {
         self.decLeftFrames = max(0, decLeftFrames)
         self.noiseSeed = noiseSeed
         self.cropStages = cropStages
+        self.zScale = zScale
         reset()
     }
 
-    public static func loadWeights(url: URL, baseURL: URL? = nil) throws -> VoiceWeights {
-        var p = try MLX.loadArrays(url: url)
-        if let rankArr = p["meta.lora_rank"], let alphaArr = p["meta.lora_alpha"] {
-            // Standalone lightweight LoRA adapter (~3-6 MB) -> merge onto base weights in < 5 ms!
-            guard let baseURL else {
-                throw NSError(domain: "MVCInference", code: 12, userInfo: [NSLocalizedDescriptionKey: "LoRA adapter requires a base MVC v6 .safetensors model (mvc_v6_base_48k.safetensors)"])
+    /// Every tensor key the v6 forward pass dereferences (given the per-stage MRF modes).
+    static func requiredWeightKeys(mrfModes: [Int]) -> [String] {
+        var keys = ["front.emb_w", "front.emb_b", "front.pitch_emb", "front.proj_w", "front.proj_b",
+                    "dec.pre_w", "dec.pre_b", "dec.post_w"]
+        for l in 0..<nLayers {
+            for k in ["qkv_w", "qkv_b", "o_w", "o_b", "rel_k", "rel_v", "ln1_g", "ln1_b", "f1_w", "f1_b", "f2_w", "f2_b", "ln2_g", "ln2_b"] {
+                keys.append("front.l\(l).\(k)")
             }
-            let r = Float(rankArr.asType(.float32).item(Float.self))
-            let alpha = alphaArr.asType(.float32).item(Float.self)
-            let scale = alpha / max(1.0, r)
+        }
+        for n in 0..<nFlows {
+            for k in ["pre_w", "pre_b", "post_w", "post_b"] { keys.append("flow.f\(n).\(k)") }
+            for i in 0..<flowLayers {
+                for k in ["in_w", "in_b", "rs_w", "rs_b"] { keys.append("flow.f\(n).\(k).\(i)") }
+            }
+        }
+        for si in 0..<ups.count {
+            for k in ["up_w", "up_b", "nz_w", "nz_b"] { keys.append("dec.s\(si).\(k)") }
+            let mode = si < mrfModes.count ? mrfModes[si] : 0
+            if mode == 1 {
+                for di in 0..<rbDilations.count {
+                    for k in ["c1_w", "c1_b", "c2_w", "c2_b"] { keys.append("dec.s\(si).mrf.d\(di).\(k)") }
+                }
+            } else {
+                for bi in 0..<rbKernels.count {
+                    for di in 0..<rbDilations.count {
+                        for k in ["c1_w", "c1_b", "c2_w", "c2_b"] { keys.append("dec.s\(si).rb\(bi).d\(di).\(k)") }
+                    }
+                }
+            }
+        }
+        return keys
+    }
+
+    private static func invalid(_ file: String, _ reason: String) -> MVCWeightsError { .invalid(file: file, reason: reason) }
+
+    /// Single positive finite scalar (`meta.lora_rank` / `meta.lora_alpha`).
+    private static func positiveScalar(_ a: MLXArray, name: String, file: String) throws -> Float {
+        guard a.size == 1 else { throw invalid(file, "\(name) must be a single scalar (found \(a.size) values)") }
+        let v = a.asType(.float32).reshaped([1]).asArray(Float.self)[0]
+        guard v.isFinite, v > 0 else { throw invalid(file, "\(name) must be positive and finite (found \(v))") }
+        return v
+    }
+
+    /// Loads a full `.safetensors` voice, or merges a standalone LoRA adapter (`meta.lora_rank`) onto `baseURL`.
+    ///
+    /// Adapter merge supports `lora.<key>.A/B` low-rank deltas and optional additive `lora_bias.<key>` 1-D deltas
+    /// (folded speaker-conditioning biases). Base provenance recorded in the adapter (`meta.base_sha256_u8` tensor and/or
+    /// header `base_sha256`) and the optional caller-supplied `expectedBaseSHA256` are verified against the SHA-256 of
+    /// `baseURL`; any mismatch throws `MVCAdapterBaseError` (never a silent merge onto the wrong base).
+    ///
+    /// Provenance is three-state: ABSENT (legacy adapter, merged without verification — callers must bind it to the right
+    /// base), VALID (verified), MALFORMED (throws `malformedProvenance`; never downgraded to legacy). An adapter that
+    /// records only a base FILENAME (no digest) is accepted only for a known catalog base file of exactly that name.
+    ///
+    /// Every input file is identity-checked (device/inode/size/mtime) before and after it is read; a file that changes
+    /// mid-load throws `SafetensorsHeaderError.fileChanged`. Corrupt-but-parseable weights throw `MVCWeightsError`.
+    public static func loadWeights(url: URL, baseURL: URL? = nil, expectedBaseSHA256: String? = nil) throws -> VoiceWeights {
+        let file = url.lastPathComponent
+        let idBefore = try FileIdentity.of(url)
+        guard idBefore.isRegularFile else { throw invalid(file, "not a regular file") }
+        let info = try SafetensorsHeader.inspect(url: url)
+        let isAdapter = info.isLoRAAdapter
+        let provenance = isAdapter ? try SafetensorsHeader.provenance(of: info, url: url) : AdapterProvenance(baseModel: nil, baseSHA256s: [])
+        let expectedExtra = try SafetensorsHeader.normalizedSHA256(expectedBaseSHA256)
+        var p = try MLX.loadArrays(url: url)
+        guard try FileIdentity.of(url) == idBefore else { throw SafetensorsHeaderError.fileChanged(file) }
+
+        if isAdapter {
+            // Standalone lightweight LoRA adapter (~3-6 MB) -> merge onto base weights in < 5 ms!
+            guard let rankArr = p["meta.lora_rank"], let alphaArr = p["meta.lora_alpha"] else {
+                throw invalid(file, "LoRA adapter is missing meta.lora_rank or meta.lora_alpha")
+            }
+            let r = try positiveScalar(rankArr, name: "meta.lora_rank", file: file)
+            let alpha = try positiveScalar(alphaArr, name: "meta.lora_alpha", file: file)
+            guard let baseURL else {
+                throw MVCAdapterBaseError.baseRequired(adapter: file, expectedBase: provenance.baseModel ?? MVCBaseCatalog.legacyFilename)
+            }
+            guard FileManager.default.fileExists(atPath: baseURL.path) else {
+                throw MVCAdapterBaseError.baseMissing(adapter: file, baseFilename: baseURL.lastPathComponent)
+            }
+            let baseId0 = try FileIdentity.of(baseURL)
+            guard baseId0.isRegularFile else { throw invalid(baseURL.lastPathComponent, "base is not a regular file") }
+
+            var expected = provenance.baseSHA256s
+            if let e = expectedExtra, !expected.contains(e) { expected.append(e) }
+            if expected.isEmpty, let name = provenance.baseModel {
+                // Filename-only provenance can never point at an arbitrary (e.g. merged) voice.
+                guard MVCBaseCatalog.knownFilenames.contains(name), baseURL.lastPathComponent == name else {
+                    throw MVCAdapterBaseError.baseNameMismatch(adapter: file, expectedBase: name, actualBase: baseURL.lastPathComponent)
+                }
+            }
+            if !expected.isEmpty {
+                let actual = try SafetensorsHeader.sha256Hex(url: baseURL)
+                if let bad = expected.first(where: { $0 != actual }) {
+                    throw MVCAdapterBaseError.provenanceMismatch(
+                        adapter: file, expectedBase: provenance.baseModel, expectedSHA256: bad,
+                        actualBase: baseURL.lastPathComponent, actualSHA256: actual
+                    )
+                }
+            }
             var baseP = try MLX.loadArrays(url: baseURL)
+            guard try FileIdentity.of(baseURL) == baseId0 else { throw SafetensorsHeaderError.fileChanged(baseURL.lastPathComponent) }
+            guard baseP["meta.lora_rank"] == nil else {
+                throw invalid(baseURL.lastPathComponent, "the supplied base is itself a LoRA adapter")
+            }
+            let scale = alpha / max(1.0, r)
             for (k, vA) in p where k.hasPrefix("lora.") && k.hasSuffix(".A") {
                 let targetKey = String(k.dropFirst("lora.".count).dropLast(".A".count))
-                let bKey = "lora.\(targetKey).B"
-                guard let vB = p[bKey], let baseW = baseP[targetKey] else { continue }
+                guard let vB = p["lora.\(targetKey).B"] else { throw invalid(file, "lora.\(targetKey).A has no matching .B") }
+                guard let baseW = baseP[targetKey] else { throw invalid(file, "LoRA target '\(targetKey)' does not exist in the base") }
+                guard vA.ndim == 2, vB.ndim == 2, baseW.ndim == 2,
+                      vA.dim(1) == vB.dim(0), vA.dim(0) == baseW.dim(0), vB.dim(1) == baseW.dim(1) else {
+                    throw invalid(file, "LoRA '\(targetKey)' dimensions \(vA.shape)×\(vB.shape) do not fit base \(baseW.shape)")
+                }
                 let origDT = baseW.dtype
-                let merged = (baseW.asType(.float32) + matmul(vA.asType(.float32), vB.asType(.float32)) * scale).asType(origDT)
-                baseP[targetKey] = merged
+                baseP[targetKey] = (baseW.asType(.float32) + matmul(vA.asType(.float32), vB.asType(.float32)) * scale).asType(origDT)
+            }
+            for k in p.keys where k.hasPrefix("lora.") && k.hasSuffix(".B") {
+                let targetKey = String(k.dropFirst("lora.".count).dropLast(".B".count))
+                guard p["lora.\(targetKey).A"] != nil else { throw invalid(file, "\(k) has no matching .A") }
+            }
+            // Optional additive deltas for the folded 1-D speaker-conditioning biases (absent in legacy adapters).
+            for (k, delta) in p where k.hasPrefix("lora_bias.") {
+                let targetKey = String(k.dropFirst("lora_bias.".count))
+                guard let baseB = baseP[targetKey], baseB.ndim == 1, delta.ndim == 1, delta.dim(0) == baseB.dim(0) else {
+                    throw invalid(file, "\(k) does not match a 1-D bias of the base")
+                }
+                baseP[targetKey] = (baseB.asType(.float32) + delta.asType(.float32)).asType(baseB.dtype)
             }
             p = baseP
         }
+
+        let label = isAdapter ? "\(file) (merged)" : file
         guard let srcArr = p["dec.src_lin"], let modesArr = p["meta.mrf_modes"] else {
-            throw NSError(domain: "MVCInference", code: 10, userInfo: [NSLocalizedDescriptionKey: "Invalid MVC v6 safetensors bundle: missing dec.src_lin or meta.mrf_modes"])
+            throw invalid(label, "missing dec.src_lin or meta.mrf_modes")
         }
-        let srcVals = srcArr.asType(.float32).asArray(Float.self)
-        let mrfModes = modesArr.asType(.int32).asArray(Int32.self).map { Int($0) }
+        let srcVals = srcArr.asType(.float32).reshaped([-1]).asArray(Float.self)
+        guard srcVals.count >= 2, srcVals[0].isFinite, srcVals[1].isFinite else {
+            throw invalid(label, "dec.src_lin must hold at least 2 finite scalars (found \(srcVals.count))")
+        }
+        let mrfModes = modesArr.asType(.int32).reshaped([-1]).asArray(Int32.self).map { Int($0) }
+        guard mrfModes.count == ups.count, mrfModes.allSatisfy({ (0...2).contains($0) }) else {
+            throw invalid(label, "meta.mrf_modes must be \(ups.count) values in 0...2 (found \(mrfModes))")
+        }
+        let missing = requiredWeightKeys(mrfModes: mrfModes).filter { p[$0] == nil }
+        guard missing.isEmpty else {
+            throw invalid(label, "missing weight tensor(s): \(missing.prefix(4).joined(separator: ", "))\(missing.count > 4 ? " …(+\(missing.count - 4))" : "")")
+        }
         let frontDT = p["front.emb_w"]?.dtype ?? .float32
         let decDT = p["dec.pre_w"]?.dtype ?? .float16
         let sortedKeys = p.keys.filter { !$0.hasPrefix("meta.") && $0 != "dec.src_lin" }.sorted()
@@ -195,8 +330,11 @@ public final class MVCV6Vits48MLX {
 
     public var voices: [String] { voicesMap.keys.sorted() }
 
-    public func preloadVoice(name: String, url: URL, baseURL: URL? = nil) throws {
-        voicesMap[name] = try Self.loadWeights(url: url, baseURL: baseURL)
+    public func preloadVoice(name: String, url: URL, baseURL: URL? = nil, expectedBaseSHA256: String? = nil) throws {
+        let w = try Self.loadWeights(url: url, baseURL: baseURL, expectedBaseSHA256: expectedBaseSHA256)
+        voicesMap[name] = w
+        // Re-loading the ACTIVE voice under the same key must not leave the old weights live.
+        if name == activeVoice { weights = w }
     }
 
     public func switchVoice(name: String) throws {
@@ -554,7 +692,7 @@ public final class MVCV6Vits48MLX {
         mrfModes: [Int]
     ) -> MLXArray {
         let (m, logs) = encP(phArr, pitchArr, p: p, dt: .float32, differentiable: true)
-        let zp = m + MLX.exp(logs) * znArr * Self.zScale
+        let zp = m + MLX.exp(logs) * znArr * zScale
         let z = flowReverse(zp, p: p, dt: .float32, differentiable: true)
         let (y, _) = dec(z, harArr, p: p, dt: .float32, mrfModes: mrfModes, crop: nil, differentiable: true)
         return y
@@ -586,7 +724,7 @@ public final class MVCV6Vits48MLX {
         let harArr = MLXArray(har, [1, T * Self.hop48k])
 
         let (m, logs) = encP(phArr, pitchArr, p: weights.p, dt: weights.frontDType)
-        let zp = m + MLX.exp(logs) * znArr * Self.zScale
+        let zp = m + MLX.exp(logs) * znArr * zScale
         let z = flowReverse(zp, p: weights.p, dt: weights.frontDType)
         let (y, _) = dec(z, harArr, p: weights.p, dt: weights.decDType, mrfModes: weights.mrfModes, crop: nil)
         return y
@@ -619,6 +757,7 @@ public final class MVCV6Vits48MLX {
         let decDT = weights.decDType
         let modes = weights.mrfModes
         let hasTail = tailHi > outHi
+        let zScale = self.zScale
         let fn = MLX.compile { [self] args in
             let phArr = args[0]
             let pitchArr = args[1]
@@ -629,7 +768,7 @@ public final class MVCV6Vits48MLX {
                 pDict[k] = args[4 + idx]
             }
             let (m, logs) = self.encP(phArr, pitchArr, p: pDict, dt: frontDT)
-            let zp = m + MLX.exp(logs) * znArr * Self.zScale
+            let zp = m + MLX.exp(logs) * znArr * zScale
             let z = self.flowReverse(zp, p: pDict, dt: frontDT)
             let zDec = skipH > 0 ? z[0..., skipH..., 0...] : z
             let (y, off) = self.dec(zDec, harArr, p: pDict, dt: decDT, mrfModes: modes, crop: crop)
@@ -710,7 +849,7 @@ public final class MVCV6Vits48MLX {
             nextTail = (xf > 0 && res.count > 1) ? res[1] : nil
         } else {
             let (m, logs) = encP(phArr, pitchArr, p: weights.p, dt: weights.frontDType)
-            let zp = m + MLX.exp(logs) * znArr * Self.zScale
+            let zp = m + MLX.exp(logs) * znArr * zScale
             let z = flowReverse(zp, p: weights.p, dt: weights.frontDType)
             let zDec = skipH > 0 ? z[0..., skipH..., 0...] : z
             let (y, off) = dec(zDec, harArr, p: weights.p, dt: weights.decDType, mrfModes: weights.mrfModes, crop: crop)

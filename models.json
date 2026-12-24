@@ -1,7 +1,21 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-18T00:00:00Z",
+  "updated_at": "2026-12-24T00:00:00Z",
   "models": [
+    {
+      "id": "mvc_v6_base_jp_48k",
+      "name": "MVC v6 Base JP (48 kHz)",
+      "filename": "mvc_v6_base_jp_48k.safetensors",
+      "subtitle": "48 kHz Japanese continual-pretrained VITS Flow + 512ch NSF-HiFiGAN ContPhase (.safetensors)",
+      "size_hint": "77.0 MB",
+      "license": "MIT",
+      "category": "base",
+      "required": true,
+      "hf_repo": "ultemica/mvc-mlx",
+      "hf_path": "mvc_v6_base_jp_48k.safetensors",
+      "url": "https://huggingface.co/ultemica/mvc-mlx/resolve/main/mvc_v6_base_jp_48k.safetensors?download=true",
+      "sha256": "cd7c72bb3280eb576ae8f38a9a4154760561d4d377575492c697ba17bc94da7e"
+    },
     {
       "id": "mvc_v6_base_48k",
       "name": "MVC v6 Base (48 kHz)",
@@ -10,7 +24,7 @@
       "size_hint": "77.0 MB",
       "license": "MIT",
       "category": "base",
-      "required": true,
+      "required": false,
       "hf_repo": "ultemica/mvc-mlx",
       "hf_path": "mvc_v6_base_48k.safetensors",
       "url": "https://huggingface.co/ultemica/mvc-mlx/resolve/main/mvc_v6_base_48k.safetensors?download=true",

@@ -8,8 +8,11 @@ import XCTest
 ///
 /// Input: `MVC_BENCH_PCM16K` (raw little-endian float32 mono 16 kHz, kept OUTSIDE the repo) if set and present,
 /// else the 1.0 s `w16` clip from `golden_ref.safetensors` looped to 6 s.
+/// Weights: `MVC_WEIGHTS_DIR` if set, else `/tmp/mvc-swift-weights`.
 final class RealWeightsLatencyBenchmarkTests: XCTestCase {
-    private let weightsDir = URL(fileURLWithPath: "/tmp/mvc-swift-weights")
+    private let weightsDir = URL(
+        fileURLWithPath: ProcessInfo.processInfo.environment["MVC_WEIGHTS_DIR"] ?? "/tmp/mvc-swift-weights"
+    )
 
     private func url(_ name: String) -> URL { weightsDir.appendingPathComponent(name + ".safetensors") }
 
@@ -35,7 +38,7 @@ final class RealWeightsLatencyBenchmarkTests: XCTestCase {
               FileManager.default.fileExists(atPath: url("content_student_v3").path),
               FileManager.default.fileExists(atPath: url("rmvpe_student").path),
               FileManager.default.fileExists(atPath: url("golden_ref").path) else {
-            throw XCTSkip("Real weights not present in /tmp/mvc-swift-weights")
+            throw XCTSkip("Real weights not present in \(weightsDir.path)")
         }
         let (pcm, source) = try loadInput()
         let repeats = Int(ProcessInfo.processInfo.environment["MVC_BENCH_REPEATS"] ?? "") ?? 3
@@ -48,7 +51,7 @@ final class RealWeightsLatencyBenchmarkTests: XCTestCase {
         engine.updateConfig { $0.noiseGateDb = -200 }
         let offline = engine.convertUtterance(pcm, mode: .offline).0
         XCTAssertEqual(offline.count, pcm.count * 3)
-        print("  [T3] input=\(source) \(pcm.count / 16000)s voice=\(voiceURL.lastPathComponent) repeats=\(repeats)")
+        print("  [T3] weights=\(weightsDir.path) input=\(source) \(pcm.count / 16000)s voice=\(voiceURL.lastPathComponent) repeats=\(repeats)")
         print("  [T3] preset | F | L | 1st-run steady p50/p95 ms | repeat-run p50/p95 ms (min..max p50 over runs) | RTF warm p50 | 1st compiled step ms | logSTFT vs offline")
 
         for preset in MVCLatencyPreset.all {

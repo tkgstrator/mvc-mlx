@@ -30,31 +30,80 @@ public final class MVCEngine: @unchecked Sendable {
     public init() {}
 
     private var baseVoiceURL: URL?
+    private var skippedVoicesStore: [String: String] = [:]
+    private var skippedKindsStore: [String: MVCVoiceSkipKind] = [:]
 
+    /// Voices that could not be loaded by the last `loadModels` / `preloadVoice` (voice key -> reason), e.g. an adapter whose
+    /// required base checkpoint is missing or does not match its recorded provenance. Never contains loaded voices.
+    public var skippedVoices: [String: String] { queue.sync { skippedVoicesStore } }
+    public var skippedVoiceKinds: [String: MVCVoiceSkipKind] { queue.sync { skippedKindsStore } }
+
+    /// Loads the frontends and every voice. Voice loading is fault-isolated: a voice whose weights / required base cannot be
+    /// loaded (missing legacy base, provenance mismatch, corrupt file) is recorded in `skippedVoices` and skipped, so it can
+    /// never block the remaining voices. Throws only when frontends fail to load or NO voice could be loaded.
+    ///
+    /// - Parameters:
+    ///   - voiceBaseURLs: per-voice base checkpoint for LoRA adapters (takes precedence over `baseVoiceURL`).
+    ///   - baseVoiceURL: explicit shared base for every adapter voice without a `voiceBaseURLs` entry. There is NO implicit
+    ///     fallback: an adapter with neither binding is skipped (`baseRequired`), never merged onto an arbitrary primary voice.
+    @discardableResult
     public func loadModels(
         contentURL: URL,
         rmvpeURL: URL,
         voiceURLs: [String: URL],
         defaultVoice: String? = nil,
         baseVoiceURL: URL? = nil,
+        voiceBaseURLs: [String: URL] = [:],
         warmup: Bool = true
-    ) throws {
+    ) throws -> MVCEngineLoadReport {
         try queue.sync {
             guard let firstEntry = voiceURLs.sorted(by: { $0.key < $1.key }).first else {
                 throw NSError(domain: "MVCInference", code: 20, userInfo: [NSLocalizedDescriptionKey: "At least one MVC v6 voice .safetensors is required"])
             }
-            let primaryKey = (defaultVoice != nil && voiceURLs[defaultVoice!] != nil) ? defaultVoice! : firstEntry.key
-            let primaryURL = voiceURLs[primaryKey]!
-            let resolvedBase = baseVoiceURL ?? primaryURL
-            self.baseVoiceURL = resolvedBase
+            let requestedKey = (defaultVoice != nil && voiceURLs[defaultVoice!] != nil) ? defaultVoice! : firstEntry.key
+            let sortedKeys = voiceURLs.keys.sorted()
+            // Preferred primary first, then every other voice in key order as fall-back primaries.
+            let candidates = [requestedKey] + sortedKeys.filter { $0 != requestedKey }
 
             let melMod = CausalLogMelMLX()
             let contentMod = try ContentStudentMLX(safetensorsURL: contentURL)
             let rmvpeMod = try RMVPEStudentMLX(safetensorsURL: rmvpeURL)
-            let v6Mod = try MVCV6Vits48MLX(safetensorsURL: primaryURL, voiceName: primaryKey)
-            for (name, url) in voiceURLs where name != primaryKey {
-                try v6Mod.preloadVoice(name: name, url: url, baseURL: resolvedBase)
+
+            var skipped: [String: String] = [:]
+            var kinds: [String: MVCVoiceSkipKind] = [:]
+            var primaryKey: String?
+            var v6Opt: MVCV6Vits48MLX?
+            for key in candidates {
+                let url = voiceURLs[key]!
+                do {
+                    // zScale must match MVCLoRATrainer so LoRA adapters are trained under the inference noise level.
+                    v6Opt = try MVCV6Vits48MLX(
+                        safetensorsURL: url, voiceName: key, zScale: MVCV6Vits48MLX.defaultZScale,
+                        baseURL: voiceBaseURLs[key] ?? baseVoiceURL
+                    )
+                    primaryKey = key
+                    break
+                } catch {
+                    skipped[key] = error.localizedDescription
+                    kinds[key] = MVCVoiceSkipKind.classify(error)
+                }
             }
+            guard let v6Mod = v6Opt, let primaryKey else {
+                // Every voice failed: surface ALL reasons (not just the first).
+                throw MVCNoLoadableVoiceError(skippedVoices: skipped, skippedKinds: kinds)
+            }
+            // Only an EXPLICITLY passed shared base is kept (never inferred from the primary voice).
+            self.baseVoiceURL = baseVoiceURL
+            for name in sortedKeys where name != primaryKey && skipped[name] == nil {
+                do {
+                    try v6Mod.preloadVoice(name: name, url: voiceURLs[name]!, baseURL: voiceBaseURLs[name] ?? baseVoiceURL)
+                } catch {
+                    skipped[name] = error.localizedDescription
+                    kinds[name] = MVCVoiceSkipKind.classify(error)
+                }
+            }
+            self.skippedVoicesStore = skipped
+            self.skippedKindsStore = kinds
 
             self.mel = melMod
             self.content = contentMod
@@ -70,15 +119,25 @@ public final class MVCEngine: @unchecked Sendable {
                 self.resetLocked()
                 self.totalChunks = 0
             }
+            return MVCEngineLoadReport(
+                loadedVoices: v6Mod.voices,
+                activeVoice: primaryKey,
+                skippedVoices: skipped,
+                skippedKinds: kinds
+            )
         }
     }
 
+    /// Loads one more voice. `baseURL` (or the explicit `baseVoiceURL` given to `loadModels`) is required for adapters;
+    /// there is no implicit fallback to another voice. A successful load clears the voice from `skippedVoices`.
     public func preloadVoice(name: String, url: URL, activate: Bool = true, baseURL: URL? = nil) throws {
         try queue.sync {
             guard let v6 else {
                 throw NSError(domain: "MVCInference", code: 21, userInfo: [NSLocalizedDescriptionKey: "Engine not loaded"])
             }
             try v6.preloadVoice(name: name, url: url, baseURL: baseURL ?? self.baseVoiceURL)
+            skippedVoicesStore.removeValue(forKey: name)
+            skippedKindsStore.removeValue(forKey: name)
             if activate {
                 try v6.switchVoice(name: name)
             }

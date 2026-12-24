@@ -94,7 +94,7 @@ final class StudioViewModel: ObservableObject {
     @Published var loraDiscoveredCount: Int = 0
     @Published var loraVoiceLabel: String = ""
     @Published var loraIcon: VoiceIconKind = .symbol("sparkles")
-    @Published var loraConfig = MVCLoRATrainingConfig()
+    @Published var loraConfig = MVCLoRATrainingConfig.recommendedV2
     @Published var isTrainingLoRA = false
     @Published var loraProgress: MVCLoRAProgress?
     @Published var loraResult: MVCLoRATrainingResult?
@@ -103,18 +103,30 @@ final class StudioViewModel: ObservableObject {
     let engine = MVCEngine()
     let audio = LiveAudioEngine()
     let profileStore = VoiceProfileStore()
-    let downloader = ModelDownloadManager()
+    let downloader: ModelDownloadManager
+    /// Voices left out of the engine because their required base is missing / mismatched (voice key -> reason).
+    @Published var skippedVoices: [String: String] = [:]
     private var cancellables: Set<AnyCancellable> = []
     private var initialSetupTask: Task<Void, Never>?
 
     var needsInitialSetup: Bool {
         guard !isEngineLoaded && !didSkipInitialSetup else { return false }
-        return isRunningInitialSetup || downloader.missingRequiredCount > 0
+        if isRunningInitialSetup { return true }
+        // Non-blocking migration: any valid installed base + both frontends can run the engine, so a newly
+        // required (newer) base never traps offline / legacy users in the setup screen.
+        return downloader.missingRequiredCount > 0 && !downloader.canRunWithInstalledModels
     }
 
-    init() {
+    /// A newer catalog base is available while only an older one is installed (Settings › Base Models banner).
+    var isNewBaseModelAvailable: Bool { downloader.isNewerBaseModelAvailable }
+
+    /// - Parameter downloader: injected model manager (tests); `nil` uses the app-wide default and its persisted directory.
+    init(downloader injected: ModelDownloadManager? = nil) {
+        downloader = injected ?? ModelDownloadManager()
         profiles = profileStore.loadProfiles()
-        if !weightsDirectory.isEmpty {
+        if injected != nil {
+            weightsDirectory = downloader.weightsDirectory.path
+        } else if !weightsDirectory.isEmpty {
             downloader.setWeightsDirectory(URL(fileURLWithPath: weightsDirectory))
         } else {
             weightsDirectory = downloader.weightsDirectory.path
@@ -263,12 +275,17 @@ final class StudioViewModel: ObservableObject {
     func startInitialSetupIfNeeded(force: Bool = false) {
         guard !isEngineLoaded else { return }
         downloader.refreshInstalledStates()
-        if downloader.missingRequiredCount == 0 {
+        if downloader.missingRequiredCount == 0 || downloader.canRunWithInstalledModels {
             isRunningInitialSetup = false
             loadEngineIfAvailable()
+            if downloader.missingRequiredCount > 0, !Self.isRunningUnderXCTest {
+                // Legacy install with a newer required base not yet downloaded: refresh the catalog in the
+                // background only (drives `isNewBaseModelAvailable`); never block launch or auto-download.
+                Task { @MainActor [weak self] in await self?.downloader.refreshManifest() }
+            }
             return
         }
-        if !force && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+        if !force && Self.isRunningUnderXCTest {
             return
         }
         if isRunningInitialSetup && !force {
@@ -289,9 +306,13 @@ final class StudioViewModel: ObservableObject {
             if self.downloader.missingRequiredCount == 0 {
                 self.finishInitialSetupAndLoadEngine()
             } else {
-                self.downloader.downloadAllMissing()
+                self.downloader.downloadMissingRequired()
             }
         }
+    }
+
+    private static var isRunningUnderXCTest: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
     func finishInitialSetupAndLoadEngine() {
@@ -313,50 +334,47 @@ final class StudioViewModel: ObservableObject {
     }
 
     /// Discovers `.safetensors` weights in `weightsDirectory` + registered profiles and loads Pure Swift MLX GPU engine.
+    /// Every standalone LoRA adapter is bound to its own verified base (`VoiceLoadPlan`); adapters whose base is missing
+    /// or mismatched are skipped (never merged onto the wrong base) and surfaced via `skippedVoices` + a toast.
+    /// All blocking work (directory scan, header inspection, SHA-256, weight loading) runs off the main actor on an
+    /// immutable snapshot of the directory + profiles.
     func loadEngineIfAvailable() {
         guard !isLoadingEngine else { return }
-        let dir = downloader.weightsDirectory
-        let contentURL = dir.appendingPathComponent("content_student_v3.safetensors")
-        let rmvpeURL = dir.appendingPathComponent("rmvpe_student.safetensors")
-
-        var voiceURLs: [String: URL] = [:]
-        if let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
-            for f in files where f.pathExtension.lowercased() == "safetensors" {
-                let name = f.deletingPathExtension().lastPathComponent
-                if name.contains("content_student") || name.contains("rmvpe_student") || name == "golden_ref" {
-                    continue
-                }
-                let key = name.replacingOccurrences(of: "mvc_v6_", with: "")
-                voiceURLs[key] = f
-            }
-        }
-        for p in profiles {
-            if let path = p.checkpointPath, path.lowercased().hasSuffix(".safetensors"),
-               FileManager.default.fileExists(atPath: path) {
-                voiceURLs[p.serverKey] = URL(fileURLWithPath: path)
-            }
-        }
-
-        guard FileManager.default.fileExists(atPath: contentURL.path),
-              FileManager.default.fileExists(atPath: rmvpeURL.path),
-              !voiceURLs.isEmpty else {
-            isEngineLoaded = false
-            appendLog("Models not yet present in \(dir.path) — open Base Models (HF) to download .safetensors")
-            return
-        }
-
         isLoadingEngine = true
+        let dir = downloader.weightsDirectory
+        let contentURL = dir.appendingPathComponent(BaseModelCatalog.contentFrontendFilename)
+        let rmvpeURL = dir.appendingPathComponent(BaseModelCatalog.pitchFrontendFilename)
+        let profilesSnapshot = profiles
         let eng = engine
-        let defaultVoice = activeVoiceKey ?? profiles.first?.serverKey ?? voiceURLs.keys.sorted().first
-        appendLog("Loading Pure Swift MLX engine (\(voiceURLs.count) voice(s))...")
+        let wasLoaded = isEngineLoaded
+        let previousActive = activeVoiceKey
 
         Task.detached(priority: .userInitiated) {
+            let plan = VoiceLoadPlan.build(directory: dir, profiles: profilesSnapshot)
+            let voiceURLs = plan.voiceURLs
+            guard FileManager.default.fileExists(atPath: contentURL.path),
+                  FileManager.default.fileExists(atPath: rmvpeURL.path),
+                  !voiceURLs.isEmpty else {
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    self.isLoadingEngine = false
+                    self.isEngineLoaded = false
+                    self.reportSkippedVoices(plan.skipped, kinds: plan.skippedKinds)
+                    self.appendLog("Models not yet present in \(dir.path) — open Base Models (HF) to download .safetensors")
+                }
+                return
+            }
+            let defaultVoice = previousActive ?? profilesSnapshot.first?.serverKey ?? voiceURLs.keys.sorted().first
+            await MainActor.run { [weak self] in
+                self?.appendLog("Loading Pure Swift MLX engine (\(voiceURLs.count) voice(s))...")
+            }
             do {
-                try eng.loadModels(
+                let report = try eng.loadModels(
                     contentURL: contentURL,
                     rmvpeURL: rmvpeURL,
                     voiceURLs: voiceURLs,
                     defaultVoice: defaultVoice,
+                    voiceBaseURLs: plan.voiceBaseURLs,
                     warmup: true
                 )
                 let snap = eng.snapshot()
@@ -367,18 +385,33 @@ final class StudioViewModel: ObservableObject {
                     self.isRunningInitialSetup = false
                     self.initialSetupError = nil
                     self.activeVoiceKey = snap.activeVoice
-                    self.syncProfilesWithLoadedVoices(voiceURLs)
+                    self.syncProfilesWithLoadedVoices(voiceURLs.filter { report.skippedVoices[$0.key] == nil })
+                    // Sync the active profile's calibrated F0 target / default pitch BEFORE applyConfig(),
+                    // otherwise the engine would keep the previous voice's values.
+                    if !wasLoaded || snap.activeVoice != previousActive {
+                        self.syncActiveProfileSettings()
+                    }
                     // Re-assert the stored live settings (incl. the chosen latency preset) on the loaded engine.
                     self.applyConfig()
+                    self.reportSkippedVoices(
+                        plan.skipped.merging(report.skippedVoices) { a, _ in a },
+                        kinds: plan.skippedKinds.merging(report.skippedKinds) { a, _ in a }
+                    )
                     self.statusNote = "Pure Swift MLX Ready (48 kHz)"
                     self.appendLog("Pure Swift MLX ready: voice=\(snap.activeVoice ?? "—"), sr=48000 Hz")
                 }
             } catch {
+                // When every voice failed, the error carries ALL per-voice reasons.
+                let noVoice = error as? MVCNoLoadableVoiceError
                 await MainActor.run { [weak self] in
                     guard let self else { return }
                     self.isLoadingEngine = false
                     self.isEngineLoaded = false
                     self.initialSetupError = error.localizedDescription
+                    self.reportSkippedVoices(
+                        plan.skipped.merging(noVoice?.skippedVoices ?? [:]) { a, _ in a },
+                        kinds: plan.skippedKinds.merging(noVoice?.skippedKinds ?? [:]) { a, _ in a }
+                    )
                     self.appendLog("Load failed: \(error.localizedDescription)")
                     // The first-run setup screen shows this error (with retry) itself.
                     if !self.needsInitialSetup {
@@ -387,6 +420,52 @@ final class StudioViewModel: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Copies the active voice profile's calibrated `targetHz` / default pitch into the live controls.
+    /// Must run before `applyConfig()` so the engine config and the published values never disagree.
+    func syncActiveProfileSettings() {
+        guard let key = activeVoiceKey, let p = profiles.first(where: { $0.serverKey == key }) else { return }
+        targetHz = p.targetHz
+        pitchSemitones = p.defaultPitchSemitones
+    }
+
+    /// Records + surfaces voices that could not be loaded without blocking the rest. One toast per failure category so a
+    /// SHA mismatch or a corrupt file is never reported as a "missing legacy base".
+    func reportSkippedVoices(_ skipped: [String: String], kinds: [String: MVCVoiceSkipKind] = [:]) {
+        skippedVoices = skipped
+        guard !skipped.isEmpty else { return }
+        for (key, reason) in skipped.sorted(by: { $0.key < $1.key }) {
+            appendLog("Skipped voice '\(key)': \(reason)")
+        }
+        func names(_ keys: [String]) -> String {
+            keys.sorted().map { key in profiles.first(where: { $0.serverKey == key })?.label ?? key }.joined(separator: "、")
+        }
+        let grouped = Dictionary(grouping: skipped.keys) { kinds[$0] }
+        let order: [MVCVoiceSkipKind?] = [.missingBase, .baseMismatch, .invalidFile, nil]
+        for kind in order {
+            guard let keys = grouped[kind], !keys.isEmpty else { continue }
+            let list = "\(keys.count) 件のボイス（\(names(keys))）"
+            let message: String
+            switch kind {
+            case .missingBase?: message = "ベースモデルが見つからないため \(list)をスキップしました。設定 › ベースモデルで必要なベースを取得してください"
+            case .baseMismatch?: message = "ベースモデルが一致しない（SHA-256 / 名称が異なる）ため \(list)をスキップしました。学習時のベースモデルを取得し直してください"
+            case .invalidFile?: message = "ファイルが破損または無効なため \(list)をスキップしました。ボイスファイルを確認してください"
+            case nil: message = "\(list)を読み込めずスキップしました"
+            }
+            toasts.show(message, kind: .info)
+        }
+    }
+
+    /// Voice `key` loaded successfully (hot-load / re-activation): drop any stale skip record for it.
+    func clearSkippedVoice(_ key: String) {
+        if skippedVoices[key] != nil { skippedVoices.removeValue(forKey: key) }
+    }
+
+    /// LoRA training base: strictly the first installed AND VALID catalog base (JP preferred, then legacy; a corrupt JP file
+    /// falls back to a valid legacy base). Never a wildcard scan, so a merged LoRA voice can never be picked as the base.
+    func resolveTrainingBase(in dir: URL? = nil) -> URL? {
+        BaseModelCatalog.firstUsableKnownBase(in: dir ?? downloader.weightsDirectory)
     }
 
     private func syncProfilesWithLoadedVoices(_ voiceURLs: [String: URL]) {
@@ -411,32 +490,61 @@ final class StudioViewModel: ObservableObject {
         if changed { profileStore.saveProfiles(profiles) }
     }
 
-    func activateProfile(_ profile: VoiceModelProfile) {
+    /// Resolves the base a (possibly adapter) checkpoint needs for hot-loading; throws a user-readable error when unresolved.
+    /// Blocking (header + SHA-256): call off the main actor.
+    nonisolated static func hotLoadBase(for profile: VoiceModelProfile, url: URL, weightsDirectory: URL) throws -> URL? {
+        switch AdapterBaseResolver.resolve(
+            voiceURL: url, profileBaseFilename: profile.baseModelFilename, weightsDirectory: weightsDirectory
+        ) {
+        case .selfContained: return nil
+        case .base(let base): return base
+        case .unresolved(let reason): throw NSError(domain: "MVCStudio", code: 40, userInfo: [NSLocalizedDescriptionKey: reason])
+        }
+    }
+
+    /// Makes `profile` the active voice: published `activeVoiceKey` / `targetHz` / `pitchSemitones` and the engine config are
+    /// updated together (`syncActiveProfileSettings()` + `applyConfig()`), never one without the other.
+    func adoptActiveProfile(_ profile: VoiceModelProfile) {
+        activeVoiceKey = profile.serverKey
+        clearSkippedVoice(profile.serverKey)
+        syncActiveProfileSettings()
+        applyConfig()
+    }
+
+    /// Hot-loads (if needed) and activates `profile`. Base resolution + weight loading run off the main actor.
+    /// `forceReload` re-reads the checkpoint even when the key is already loaded (a re-saved profile / replaced file).
+    private func activate(_ profile: VoiceModelProfile, forceReload: Bool, failureTitle: String, successToast: String?, logLine: String) {
         let eng = engine
+        let dir = downloader.weightsDirectory
         Task.detached(priority: .userInitiated) {
             do {
-                let loadedVoices = eng.snapshot().voices
-                if !loadedVoices.contains(profile.serverKey), let path = profile.checkpointPath {
-                    try eng.preloadVoice(name: profile.serverKey, url: URL(fileURLWithPath: path), activate: true)
+                let loaded = eng.snapshot().voices.contains(profile.serverKey)
+                if let path = profile.checkpointPath, forceReload || !loaded {
+                    let url = URL(fileURLWithPath: path)
+                    let base = try Self.hotLoadBase(for: profile, url: url, weightsDirectory: dir)
+                    try eng.preloadVoice(name: profile.serverKey, url: url, activate: true, baseURL: base)
                 } else {
                     try eng.switchVoice(name: profile.serverKey)
                 }
-                _ = eng.updateConfig { cfg in
-                    cfg.targetHz = profile.targetHz
-                    cfg.pitchSemitones = profile.defaultPitchSemitones
-                }
                 await MainActor.run { [weak self] in
-                    self?.activeVoiceKey = profile.serverKey
-                    self?.targetHz = profile.targetHz
-                    self?.pitchSemitones = profile.defaultPitchSemitones
-                    self?.appendLog("Switched voice -> \(profile.label) (<1 ms zero-copy)")
+                    guard let self else { return }
+                    self.adoptActiveProfile(profile)
+                    if let successToast { self.toasts.show(successToast, kind: .success) }
+                    self.appendLog(logLine)
                 }
             } catch {
                 await MainActor.run { [weak self] in
-                    self?.presentError("ボイスを切り替えられませんでした", error.localizedDescription)
+                    self?.presentError(failureTitle, error.localizedDescription)
                 }
             }
         }
+    }
+
+    func activateProfile(_ profile: VoiceModelProfile) {
+        activate(
+            profile, forceReload: false, failureTitle: "ボイスを切り替えられませんでした", successToast: nil,
+            logLine: "Switched voice -> \(profile.label) (<1 ms zero-copy)"
+        )
     }
 
     func saveProfile(_ profile: VoiceModelProfile, hotLoadIfReady: Bool = true) {
@@ -447,24 +555,12 @@ final class StudioViewModel: ObservableObject {
         }
         profileStore.saveProfiles(profiles)
 
-        if hotLoadIfReady, let path = profile.checkpointPath {
+        if hotLoadIfReady, profile.checkpointPath != nil {
             if isEngineLoaded {
-                let eng = engine
-                Task.detached(priority: .userInitiated) {
-                    do {
-                        try eng.preloadVoice(name: profile.serverKey, url: URL(fileURLWithPath: path), activate: true)
-                        _ = eng.updateConfig { $0.targetHz = profile.targetHz }
-                        await MainActor.run { [weak self] in
-                            self?.activeVoiceKey = profile.serverKey
-                            self?.toasts.show("「\(profile.label)」を読み込みました", kind: .success)
-                            self?.appendLog("Hot-loaded \(profile.label) in Pure Swift MLX")
-                        }
-                    } catch {
-                        await MainActor.run { [weak self] in
-                            self?.presentError("「\(profile.label)」を読み込めませんでした", error.localizedDescription)
-                        }
-                    }
-                }
+                activate(
+                    profile, forceReload: true, failureTitle: "「\(profile.label)」を読み込めませんでした",
+                    successToast: "「\(profile.label)」を読み込みました", logLine: "Hot-loaded \(profile.label) in Pure Swift MLX"
+                )
             } else {
                 loadEngineIfAvailable()
             }
@@ -727,21 +823,10 @@ final class StudioViewModel: ObservableObject {
             return
         }
         let dir = downloader.weightsDirectory
-        let contentURL = dir.appendingPathComponent("content_student_v3.safetensors")
-        let rmvpeURL = dir.appendingPathComponent("rmvpe_student.safetensors")
-        let preferredBase = dir.appendingPathComponent("mvc_v6_base_48k.safetensors")
-        var baseURL: URL? = FileManager.default.fileExists(atPath: preferredBase.path) ? preferredBase : nil
-        if baseURL == nil, let list = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
-            baseURL = list.first { f in
-                let n = f.deletingPathExtension().lastPathComponent
-                return f.pathExtension.lowercased() == "safetensors"
-                    && !n.contains("content_student") && !n.contains("rmvpe_student")
-                    && !n.contains("_lora_") && n != "golden_ref"
-            }
-        }
+        let contentURL = dir.appendingPathComponent(BaseModelCatalog.contentFrontendFilename)
+        let rmvpeURL = dir.appendingPathComponent(BaseModelCatalog.pitchFrontendFilename)
         guard FileManager.default.fileExists(atPath: contentURL.path),
-              FileManager.default.fileExists(atPath: rmvpeURL.path),
-              let resolvedBase = baseURL else {
+              FileManager.default.fileExists(atPath: rmvpeURL.path) else {
             presentError("学習を開始できません", "ベースモデル (.safetensors) が未配置です。「設定 › ベースモデル」から取得してください。")
             return
         }
@@ -759,6 +844,11 @@ final class StudioViewModel: ObservableObject {
 
         Task.detached(priority: .userInitiated) {
             do {
+                // Validated base selection (header inspection) off the main actor; a corrupt JP file falls back to a valid legacy base.
+                guard let resolvedBase = BaseModelCatalog.firstUsableKnownBase(in: dir) else {
+                    throw NSError(domain: "MVCStudio", code: 41, userInfo: [NSLocalizedDescriptionKey:
+                        "有効なベースモデル (.safetensors) が見つかりません。「設定 › ベースモデル」から取得してください。"])
+                }
                 let res = try trainer.train(
                     audioFiles: files,
                     baseModelURL: resolvedBase,

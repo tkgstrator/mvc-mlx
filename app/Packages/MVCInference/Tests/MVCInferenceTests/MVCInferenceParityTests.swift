@@ -377,7 +377,8 @@ final class MVCInferenceParityTests: XCTestCase {
         XCTAssertGreaterThan(phCos, 0.9999)
 
         // 4. MVCV6Vits48 Offline & ContPhase Streaming parity
-        let v6Mod = try MVCV6Vits48MLX(safetensorsURL: v6URL, voiceName: "pureon")
+        // Python reference (golden_ref) is generated with the training zScale, not the app default.
+        let v6Mod = try MVCV6Vits48MLX(safetensorsURL: v6URL, voiceName: "pureon", zScale: MVCV6Vits48MLX.referenceZScale)
         let yOff = v6Mod.forward(ph: refPh, f0: refHz, uv: refUV)
         eval(yOff)
         let yOffArr = yOff.asType(.float32).asArray(Float.self)

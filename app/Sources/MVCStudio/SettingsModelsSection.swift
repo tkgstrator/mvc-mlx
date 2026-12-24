@@ -23,6 +23,18 @@ struct InlineBaseModelsSection: View {
                     .buttonStyle(ShadcnButtonStyle(variant: .primary, compact: true))
             }
 
+            if vm.isNewBaseModelAvailable,
+               let spec = downloader.items.first(where: { $0.filename == BaseModelCatalog.knownBaseFilenames[0] }) {
+                HStack(spacing: 8) {
+                    Text("新しい日本語 48 kHz ベースモデルを取得できます（\(spec.sizeHint)）。既存のボイスは今のまま使えます。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                    Spacer()
+                    Button("取得") { downloader.download(spec) }
+                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                }
+            }
+
             Divider().overlay(ShadcnTheme.border(scheme))
 
             VStack(spacing: 0) {
