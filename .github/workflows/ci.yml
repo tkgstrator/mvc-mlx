@@ -89,6 +89,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: SwiftLint
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
+          swiftlint lint --strict --reporter github-actions-logging
+
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
@@ -109,3 +117,12 @@ jobs:
         working-directory: app
         run: |
           xcodebuild -project MVCStudio.xcodeproj -scheme MVCStudio -destination "platform=macOS,arch=arm64" CODE_SIGNING_ALLOWED=NO test
+
+      # Runs after the tests so that a format failure does not hide their results.
+      - name: SwiftFormat lint
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          command -v swiftformat >/dev/null 2>&1 || brew install swiftformat
+          swiftformat --lint app

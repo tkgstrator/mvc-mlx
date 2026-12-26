@@ -1,0 +1,12 @@
+# Template -> .swiftformat (repo root)
+# File-length policy (max 400 lines) is enforced via SwiftLint (`file_length` in .swiftlint.yml).
+--swiftversion 6.1
+
+--disable andOperator
+--disable enumNamespaces
+--disable numberFormatting
+
+--ifdef noindent
+--indentcase true
+--stripunusedargs closure-only
+--exclude **/.build,**/DerivedData,**/*.xcodeproj,app/build,training
