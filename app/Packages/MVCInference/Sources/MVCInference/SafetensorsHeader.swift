@@ -21,17 +21,17 @@ public enum MVCAdapterBaseError: LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .baseNameMismatch(let adapter, let expected, let actual):
-            return "LoRA adapter '\(adapter)' records only the base filename \(expected) (no SHA-256) but '\(actual)' was supplied — refusing to merge"
-        case .malformedProvenance(let adapter, let reason):
-            return "LoRA adapter '\(adapter)' declares base provenance that is malformed (\(reason)) — refusing to load"
-        case .baseRequired(let adapter, let expected):
-            return "LoRA adapter '\(adapter)' requires its base model \(expected ?? "(unknown base)") but no base model was provided"
-        case .baseMissing(let adapter, let base):
-            return "Base model '\(base)' required by LoRA adapter '\(adapter)' is not installed"
-        case .provenanceMismatch(let adapter, let expected, let expectedSHA, let actualBase, let actualSHA):
-            return "LoRA adapter '\(adapter)' was trained on \(expected ?? "a different base model") (SHA-256 \(expectedSHA.prefix(12))…) "
-                + "but '\(actualBase)' (SHA-256 \(actualSHA.prefix(12))…) was supplied — refusing to merge onto the wrong base"
+            case let .baseNameMismatch(adapter, expected, actual):
+                "LoRA adapter '\(adapter)' records only the base filename \(expected) (no SHA-256) but '\(actual)' was supplied — refusing to merge"
+            case let .malformedProvenance(adapter, reason):
+                "LoRA adapter '\(adapter)' declares base provenance that is malformed (\(reason)) — refusing to load"
+            case let .baseRequired(adapter, expected):
+                "LoRA adapter '\(adapter)' requires its base model \(expected ?? "(unknown base)") but no base model was provided"
+            case let .baseMissing(adapter, base):
+                "Base model '\(base)' required by LoRA adapter '\(adapter)' is not installed"
+            case let .provenanceMismatch(adapter, expected, expectedSHA, actualBase, actualSHA):
+                "LoRA adapter '\(adapter)' was trained on \(expected ?? "a different base model") (SHA-256 \(expectedSHA.prefix(12))…) "
+                    + "but '\(actualBase)' (SHA-256 \(actualSHA.prefix(12))…) was supplied — refusing to merge onto the wrong base"
         }
     }
 }
@@ -45,10 +45,10 @@ public enum SafetensorsHeaderError: LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .fileChanged(let name): return "'\(name)' changed while it was being read — retry once the file is stable"
-        case .truncated(let name): return "'\(name)' is not a valid .safetensors file (truncated)"
-        case .oversizedHeader(let n): return "Refusing to read a \(n)-byte .safetensors header (limit \(SafetensorsHeader.maxHeaderBytes))"
-        case .malformedHeader(let why): return "Malformed .safetensors header: \(why)"
+            case let .fileChanged(name): "'\(name)' changed while it was being read — retry once the file is stable"
+            case let .truncated(name): "'\(name)' is not a valid .safetensors file (truncated)"
+            case let .oversizedHeader(n): "Refusing to read a \(n)-byte .safetensors header (limit \(SafetensorsHeader.maxHeaderBytes))"
+            case let .malformedHeader(why): "Malformed .safetensors header: \(why)"
         }
     }
 }
@@ -59,7 +59,7 @@ public enum MVCWeightsError: LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalid(let file, let reason): return "Invalid MVC v6 weights '\(file)': \(reason)"
+            case let .invalid(file, reason): "Invalid MVC v6 weights '\(file)': \(reason)"
         }
     }
 }
@@ -90,7 +90,7 @@ public struct FileIdentity: Equatable, Sendable {
         return FileIdentity(
             device: UInt64(bitPattern: Int64(st.st_dev)), inode: UInt64(st.st_ino), size: UInt64(max(0, st.st_size)),
             mtimeSec: Int64(st.st_mtimespec.tv_sec), mtimeNsec: Int64(st.st_mtimespec.tv_nsec),
-            isRegularFile: (st.st_mode & S_IFMT) == S_IFREG
+            isRegularFile: (st.st_mode & S_IFMT) == S_IFREG,
         )
     }
 }
@@ -149,13 +149,13 @@ public enum SafetensorsHeader {
     static func strictNonNegativeInt(_ any: Any) -> Int? {
         guard let n = any as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
         switch String(cString: n.objCType) {
-        case "d", "f": return nil
-        case "Q":
-            let u = n.uint64Value
-            return u <= UInt64(Int.max) ? Int(u) : nil
-        default:
-            let i = n.int64Value
-            return i >= 0 ? Int(exactly: i) : nil
+            case "d", "f": return nil
+            case "Q":
+                let u = n.uint64Value
+                return u <= UInt64(Int.max) ? Int(u) : nil
+            default:
+                let i = n.int64Value
+                return i >= 0 ? Int(exactly: i) : nil
         }
     }
 
@@ -163,7 +163,7 @@ public enum SafetensorsHeader {
         let name = url.lastPathComponent
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
-        let fileSize = Int(try handle.seekToEnd())
+        let fileSize = try Int(handle.seekToEnd())
         try handle.seek(toOffset: 0)
         guard let lenData = try handle.read(upToCount: 8), lenData.count == 8 else {
             throw SafetensorsHeaderError.truncated(name)
@@ -174,13 +174,13 @@ public enum SafetensorsHeader {
             throw SafetensorsHeaderError.oversizedHeader(headerLen > UInt64(Int.max) ? Int.max : Int(headerLen))
         }
         let n = Int(headerLen)
-        guard n > 1, 8 + n <= fileSize else { throw SafetensorsHeaderError.truncated(name) }
-        guard let jsonData = try handle.read(upToCount: n), jsonData.count == n else {
+        guard n > 1, 8 + n <= fileSize, let jsonData = try handle.read(upToCount: n), jsonData.count == n else {
             throw SafetensorsHeaderError.truncated(name)
         }
         guard jsonData.first == UInt8(ascii: "{"),
               let obj = try? JSONSerialization.jsonObject(with: jsonData),
-              let root = obj as? [String: Any] else {
+              let root = obj as? [String: Any]
+        else {
             throw SafetensorsHeaderError.malformedHeader("header is not a JSON object")
         }
 
@@ -204,7 +204,8 @@ public enum SafetensorsHeader {
                 continue
             }
             guard let t = value as? [String: Any], let dtype = t["dtype"] as? String,
-                  let shapeRaw = t["shape"] as? [Any], let offsRaw = t["data_offsets"] as? [Any] else {
+                  let shapeRaw = t["shape"] as? [Any], let offsRaw = t["data_offsets"] as? [Any]
+            else {
                 throw SafetensorsHeaderError.malformedHeader("invalid tensor entry '\(key)'")
             }
             var shape: [Int] = []
@@ -324,7 +325,7 @@ public enum SafetensorsHeader {
 
     /// Provenance of the adapter at `url` (throws on an unreadable header or malformed declared provenance).
     public static func provenance(of url: URL) throws -> AdapterProvenance {
-        try provenance(of: try inspect(url: url), url: url)
+        try provenance(of: inspect(url: url), url: url)
     }
 
     // MARK: Hex / tensor encoding
@@ -338,9 +339,9 @@ public enum SafetensorsHeader {
         guard chars.count % 2 == 0 else { return nil }
         func nib(_ c: UInt8) -> UInt8? {
             switch c {
-            case 48...57: return c - 48
-            case 97...102: return c - 87
-            default: return nil
+                case 48 ... 57: c - 48
+                case 97 ... 102: c - 87
+                default: nil
             }
         }
         var out: [UInt8] = []
@@ -393,7 +394,7 @@ public enum SafetensorsHeader {
     public static func sha256Digest(url: URL) throws -> [UInt8] {
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         let key = resolved.path
-        for _ in 0..<2 {
+        for _ in 0 ..< 2 {
             let before = try FileIdentity.of(resolved)
             cache.lock.lock()
             if let hit = cache.entries[key], hit.identity == before {
@@ -423,6 +424,6 @@ public enum SafetensorsHeader {
 
     /// Lowercase hex SHA-256 of the whole file (cached, see `sha256Digest`).
     public static func sha256Hex(url: URL) throws -> String {
-        hexString(try sha256Digest(url: url))
+        try hexString(sha256Digest(url: url))
     }
 }

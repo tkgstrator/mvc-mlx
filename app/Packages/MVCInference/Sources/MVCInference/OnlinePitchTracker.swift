@@ -32,16 +32,16 @@ public final class OnlinePitchTracker {
         minConf: Double = 0.30,
         octaveReject: Double = 0.75,
         fallbackHz: Double = 180.0,
-        frameMs: Int = 10
+        frameMs: Int = 10,
     ) {
         let caps: [String: Double] = ["P2": 12.0, "P3": 10.0, "P4": 14.0]
-        self.cap = caps[policy] ?? 12.0
+        cap = caps[policy] ?? 12.0
         self.targetHz = targetHz
         self.pitchOffsetSemitones = pitchOffsetSemitones
-        self.histFrames = Int((histS * 1000.0 / Double(frameMs)).rounded())
-        self.updateFrames = max(1, Int((Double(updateMs) / Double(frameMs)).rounded()))
-        self.acquireFrames = Int((Double(acquireMs) / Double(frameMs)).rounded())
-        self.alpha = 1.0 - exp(-Double(frameMs) / (Double(smoothMs) / 3.0))
+        histFrames = Int((histS * 1000.0 / Double(frameMs)).rounded())
+        updateFrames = max(1, Int((Double(updateMs) / Double(frameMs)).rounded()))
+        acquireFrames = Int((Double(acquireMs) / Double(frameMs)).rounded())
+        alpha = 1.0 - exp(-Double(frameMs) / (Double(smoothMs) / 3.0))
         self.minConf = minConf
         self.octaveReject = octaveReject
         self.fallbackHz = fallbackHz
@@ -66,7 +66,7 @@ public final class OnlinePitchTracker {
     public func step(hz: [Float], uv: [Float], conf: [Float]) -> [Float] {
         let n = min(hz.count, min(uv.count, conf.count))
         var out = [Float](repeating: 0, count: n)
-        for i in 0..<n {
+        for i in 0 ..< n {
             let ht = Double(hz[i])
             let ut = Double(uv[i])
             let ct = Double(conf[i])

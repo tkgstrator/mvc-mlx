@@ -38,7 +38,7 @@ public enum VirtualMicManager {
             throw NSError(
                 domain: "MVCStudio",
                 code: 301,
-                userInfo: [NSLocalizedDescriptionKey: "アプリ内に \(driverBundleName) が見つかりません。"]
+                userInfo: [NSLocalizedDescriptionKey: "アプリ内に \(driverBundleName) が見つかりません。"],
             )
         }
         let src = shellQuote(srcURL.path)

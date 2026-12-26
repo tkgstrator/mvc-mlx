@@ -25,9 +25,9 @@ private struct ToastRow: View {
 
     private var tint: Color {
         switch item.kind {
-        case .success: return ShadcnTheme.positive
-        case .info: return ShadcnTheme.mutedForeground(scheme)
-        case .error: return ShadcnTheme.destructive
+            case .success: ShadcnTheme.positive
+            case .info: ShadcnTheme.mutedForeground(scheme)
+            case .error: ShadcnTheme.destructive
         }
     }
 
@@ -66,7 +66,7 @@ private struct ToastRow: View {
         .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
-                .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+                .stroke(ShadcnTheme.border(scheme), lineWidth: 1),
         )
         .shadow(color: Color.black.opacity(scheme == .dark ? 0.35 : 0.08), radius: 10, y: 3)
         .accessibilityElement(children: .contain)
@@ -95,9 +95,9 @@ private struct StudioNotificationsModifier: ViewModifier {
     /// main window does (root only while no sheet covers it), so a toast is never rendered twice.
     private var showsToasts: Bool {
         switch placement {
-        case .root: return vm.activeSheet == nil && !center.auxiliaryWindowIsKey
-        case .sheet: return !center.auxiliaryWindowIsKey
-        case .auxiliaryWindow: return controlActiveState == .key
+            case .root: vm.activeSheet == nil && !center.auxiliaryWindowIsKey
+            case .sheet: !center.auxiliaryWindowIsKey
+            case .auxiliaryWindow: controlActiveState == .key
         }
     }
 
@@ -105,9 +105,9 @@ private struct StudioNotificationsModifier: ViewModifier {
     /// key, otherwise the top-most surface of the main window (an open sheet, else the root).
     private var presentsAlerts: Bool {
         switch placement {
-        case .root: return vm.activeSheet == nil && !center.auxiliaryWindowIsKey
-        case .sheet: return !center.auxiliaryWindowIsKey
-        case .auxiliaryWindow: return controlActiveState == .key
+            case .root: vm.activeSheet == nil && !center.auxiliaryWindowIsKey
+            case .sheet: !center.auxiliaryWindowIsKey
+            case .auxiliaryWindow: controlActiveState == .key
         }
     }
 
@@ -123,9 +123,9 @@ private struct StudioNotificationsModifier: ViewModifier {
                 vm.alert?.title ?? "",
                 isPresented: Binding(
                     get: { presentsAlerts && vm.alert != nil },
-                    set: { shown in if !shown { vm.alert = nil } }
+                    set: { shown in if !shown { vm.alert = nil } },
                 ),
-                presenting: vm.alert
+                presenting: vm.alert,
             ) { _ in
                 Button("OK", role: .cancel) { vm.alert = nil }
             } message: { alert in

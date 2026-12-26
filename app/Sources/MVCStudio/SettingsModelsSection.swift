@@ -24,7 +24,8 @@ struct InlineBaseModelsSection: View {
             }
 
             if vm.isNewBaseModelAvailable,
-               let spec = downloader.items.first(where: { $0.filename == BaseModelCatalog.knownBaseFilenames[0] }) {
+               let spec = downloader.items.first(where: { $0.filename == BaseModelCatalog.knownBaseFilenames[0] })
+            {
                 HStack(spacing: 8) {
                     Text("新しい日本語 48 kHz ベースモデルを取得できます（\(spec.sizeHint)）。既存のボイスは今のまま使えます。")
                         .font(.system(size: 12))
@@ -98,26 +99,26 @@ struct InlineBaseModelsSection: View {
                 Spacer()
 
                 switch state {
-                case .installed(let mb):
-                    StatusBadge(text: String(format: "%.1f MB", mb), dotColor: ShadcnTheme.positive)
-                    Button("再取得") { downloader.download(spec) }
-                        .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
-                case .downloading:
-                    Button("中止") { downloader.cancel(itemID: spec.id) }
-                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-                case .failed(let msg):
-                    // Persistent state badge; the failure detail itself was delivered as a toast.
-                    StatusBadge(text: "失敗", dotColor: ShadcnTheme.destructive)
-                        .help(msg)
-                    Button("再試行") { downloader.download(spec) }
-                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
-                case .notInstalled:
-                    Button("ダウンロード") { downloader.download(spec) }
-                        .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                    case let .installed(mb):
+                        StatusBadge(text: String(format: "%.1f MB", mb), dotColor: ShadcnTheme.positive)
+                        Button("再取得") { downloader.download(spec) }
+                            .buttonStyle(ShadcnButtonStyle(variant: .ghost, compact: true))
+                    case .downloading:
+                        Button("中止") { downloader.cancel(itemID: spec.id) }
+                            .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                    case let .failed(msg):
+                        // Persistent state badge; the failure detail itself was delivered as a toast.
+                        StatusBadge(text: "失敗", dotColor: ShadcnTheme.destructive)
+                            .help(msg)
+                        Button("再試行") { downloader.download(spec) }
+                            .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                    case .notInstalled:
+                        Button("ダウンロード") { downloader.download(spec) }
+                            .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
                 }
             }
 
-            if case .downloading(let prog, let w, let t) = state {
+            if case let .downloading(prog, w, t) = state {
                 HStack(spacing: 8) {
                     ProgressView(value: prog).progressViewStyle(.linear)
                     Text(t > 0 ? String(format: "%.1f / %.1f MB", w, t) : String(format: "%.1f MB", w))

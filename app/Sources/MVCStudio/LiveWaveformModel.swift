@@ -28,7 +28,7 @@ struct LevelRing {
     }
 
     mutating func clear() {
-        for i in 0..<count { storage[i] = 0 }
+        for i in 0 ..< count { storage[i] = 0 }
         head = 0
     }
 }
@@ -87,7 +87,7 @@ final class LiveWaveformModel {
 
     /// Fills both rings from a synthetic generator (previews / README snapshots / tests).
     func seed(count: Int = LiveWaveformModel.historyChunks, _ level: (_ index: Int, _ isOutput: Bool) -> Float) {
-        for i in 0..<count {
+        for i in 0 ..< count {
             input.push(level(i, false))
             output.push(level(i, true))
         }

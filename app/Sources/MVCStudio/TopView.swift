@@ -16,12 +16,12 @@ struct RootShellView: View {
 
                     Group {
                         switch vm.route {
-                        case .live:
-                            TopView(vm: vm)
-                        case .convert:
-                            FileConvertView(vm: vm)
-                        case .settings:
-                            SettingsView(vm: vm, embedded: true)
+                            case .live:
+                                TopView(vm: vm)
+                            case .convert:
+                                FileConvertView(vm: vm)
+                            case .settings:
+                                SettingsView(vm: vm, embedded: true)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -32,12 +32,12 @@ struct RootShellView: View {
         .frame(minWidth: 760, minHeight: 560)
         .sheet(item: $vm.activeSheet) { sheet in
             switch sheet {
-            case .addModel:
-                AddEditModelSheet(vm: vm, existing: nil)
-            case .editModel(let profile):
-                AddEditModelSheet(vm: vm, existing: profile)
-            case .trainLoRA:
-                LoRATrainSheet(vm: vm)
+                case .addModel:
+                    AddEditModelSheet(vm: vm, existing: nil)
+                case let .editModel(profile):
+                    AddEditModelSheet(vm: vm, existing: profile)
+                case .trainLoRA:
+                    LoRATrainSheet(vm: vm)
             }
         }
         .onAppear { vm.startInitialSetupIfNeeded() }
@@ -53,7 +53,7 @@ struct RootShellView: View {
 
                 StatusBadge(
                     text: vm.isLoadingEngine ? "Loading…" : (vm.isEngineLoaded ? "Ready" : "未読込"),
-                    dotColor: vm.isEngineLoaded ? ShadcnTheme.positive : (vm.isLoadingEngine ? ShadcnTheme.warning : ShadcnTheme.destructive)
+                    dotColor: vm.isEngineLoaded ? ShadcnTheme.positive : (vm.isLoadingEngine ? ShadcnTheme.warning : ShadcnTheme.destructive),
                 )
             }
 

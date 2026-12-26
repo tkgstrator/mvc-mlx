@@ -1,6 +1,6 @@
 import MVCInference
-import XCTest
 @testable import MVCStudio
+import XCTest
 
 /// App-layer coverage for the 80…300 ms latency presets (T4): preset list, applyConfig snap +
 /// live reconfigure, stale-chunk dropping in the pump path, tile / caption semantics.
@@ -191,9 +191,9 @@ final class LatencyPresetUITests: XCTestCase {
         audio.isRunning = true
         defer { audio.isRunning = false }
 
-        audio.enqueueInput([Float](repeating: 0.1, count: 320))   // dispatches a 320-sample chunk
+        audio.enqueueInput([Float](repeating: 0.1, count: 320)) // dispatches a 320-sample chunk
         XCTAssertTrue(audio.inflight)
-        audio.reconfigureChunk(320)                                // session ends while it is in flight
+        audio.reconfigureChunk(320) // session ends while it is in flight
         XCTAssertFalse(audio.inflight, "reconfigure frees the pump for the new session")
 
         // New session immediately dispatches its own chunk before the old completion lands.
@@ -218,11 +218,11 @@ final class LatencyPresetUITests: XCTestCase {
         for preset in MVCLatencyPreset.all {
             XCTAssertEqual(
                 LatencyDisplay.estimatedLatencyMs(preset: preset, isRunning: false, smoothedComputeMs: 17),
-                Double(preset.algorithmicLatencyMs)
+                Double(preset.algorithmicLatencyMs),
             )
             XCTAssertEqual(
                 LatencyDisplay.estimatedLatencyMs(preset: preset, isRunning: true, smoothedComputeMs: 17),
-                Double(preset.algorithmicLatencyMs) + 17
+                Double(preset.algorithmicLatencyMs) + 17,
             )
         }
         XCTAssertEqual(MVCLatencyPreset.ms200.chunkMs, 40)
@@ -239,7 +239,7 @@ final class LatencyPresetUITests: XCTestCase {
         }
         XCTAssertEqual(
             LatencyDisplay.caption(for: .ms200),
-            "200 ms: チャンク 40 ms + 特徴先読み 40 ms + 生成先読み 120 ms。遅延と引き換えにオフライン変換に近づきます"
+            "200 ms: チャンク 40 ms + 特徴先読み 40 ms + 生成先読み 120 ms。遅延と引き換えにオフライン変換に近づきます",
         )
         XCTAssertTrue(MVCLatencyPreset.ms300.isExperimental)
         XCTAssertFalse(MVCLatencyPreset.ms200.isExperimental)

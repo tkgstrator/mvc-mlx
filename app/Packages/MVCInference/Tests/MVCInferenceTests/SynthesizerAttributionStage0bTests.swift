@@ -28,12 +28,13 @@ final class SynthesizerAttributionStage0bTests: XCTestCase {
         let major = d[6]
         let hlen = major == 1 ? Int(d[8]) | Int(d[9]) << 8 : Int(d[8]) | Int(d[9]) << 8 | Int(d[10]) << 16 | Int(d[11]) << 24
         let hstart = major == 1 ? 10 : 12
-        let header = String(data: d[hstart..<(hstart + hlen)], encoding: .ascii) ?? ""
+        let header = String(data: d[hstart ..< (hstart + hlen)], encoding: .ascii) ?? ""
         guard header.contains("'\(descr)'"), header.contains("'fortran_order': False"),
-              let open = header.range(of: "'shape': ("), let close = header[open.upperBound...].firstIndex(of: ")") else {
+              let open = header.range(of: "'shape': ("), let close = header[open.upperBound...].firstIndex(of: ")")
+        else {
             throw NSError(domain: "npy", code: 2, userInfo: [NSLocalizedDescriptionKey: "unsupported npy header: \(header)"])
         }
-        let shape = header[open.upperBound..<close].split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        let shape = header[open.upperBound ..< close].split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
         return (shape, Data(d[(hstart + hlen)...]))
     }
 
@@ -46,10 +47,10 @@ final class SynthesizerAttributionStage0bTests: XCTestCase {
         while start < q.count {
             let end = min(q.count, start + 256)
             let n = end - start
-            let qa = MLXArray(q[start..<end].flatMap { $0 }, [n, c])
+            let qa = MLXArray(q[start ..< end].flatMap(\.self), [n, c])
             let qSq = (qa * qa).sum(axis: -1, keepDims: true)
             let d2 = maximum(qSq - 2 * matmul(qa, bank.transposed()) + bankSq, MLXArray(Float(0)))
-            let idx = argPartition(d2, kth: k - 1, axis: -1)[0..., 0..<k]
+            let idx = argPartition(d2, kth: k - 1, axis: -1)[0..., 0 ..< k]
             let dk = takeAlong(d2, idx, axis: -1)
             var wt = MLX.pow(1 / maximum(dk, MLXArray(Float(1e-8))), 2)
             wt = wt / wt.sum(axis: -1, keepDims: true)
@@ -57,7 +58,7 @@ final class SynthesizerAttributionStage0bTests: XCTestCase {
             let r = (nb * wt.expandedDimensions(axis: -1)).sum(axis: 1)
             eval(r)
             let flat = r.asArray(Float.self)
-            for i in 0..<n { out.append(Array(flat[(i * c)..<((i + 1) * c)])) }
+            for i in 0 ..< n { out.append(Array(flat[(i * c) ..< ((i + 1) * c)])) }
             start = end
         }
         return out
@@ -94,7 +95,7 @@ final class SynthesizerAttributionStage0bTests: XCTestCase {
         try FileManager.default.createDirectory(at: outRoot, withIntermediateDirectories: true)
 
         let names = try FileManager.default.contentsOfDirectory(atPath: inDir.path).filter { $0.hasSuffix(".wav") }.sorted()
-        let clips = try names.map { (name: $0, pcm: try LP.readWav16(inDir.appendingPathComponent($0))) }
+        let clips = try names.map { try (name: $0, pcm: LP.readWav16(inDir.appendingPathComponent($0))) }
         var checks = ""
         func log(_ s: String) { print("[S0B] " + s); checks += s + "\n" }
 
@@ -115,12 +116,11 @@ final class SynthesizerAttributionStage0bTests: XCTestCase {
         var bFlat = [Float](repeating: 0, count: n * c)
         var row = 0
         for (ci, name) in bankClips.enumerated() {
-            guard row < n, Int(idx[row * 2]) <= ci else { continue }
-            guard Int(idx[row * 2]) == ci else { continue }
+            guard row < n, Int(idx[row * 2]) <= ci, Int(idx[row * 2]) == ci else { continue }
             let f = autoreleasepool { probe.offlineStudentFeatures((try? LP.readWav16(bankAudio.appendingPathComponent(name))) ?? []) }
             while row < n, Int(idx[row * 2]) == ci {
                 let t = min(Int(idx[row * 2 + 1]), f.count - 1)
-                for k in 0..<c { bFlat[row * c + k] = f[t][k] }
+                for k in 0 ..< c { bFlat[row * c + k] = f[t][k] }
                 row += 1
             }
             if ci % 100 == 0 { Memory.clearCache() }
@@ -139,7 +139,7 @@ final class SynthesizerAttributionStage0bTests: XCTestCase {
         var cosB = 0.0, cosAstu = 0.0
         for i in clips.indices {
             let tea = try S0.readNpyF32(teacherDir.appendingPathComponent((clips[i].name as NSString).deletingPathExtension + ".npy"))
-            for s in -3...3 {
+            for s in -3 ... 3 {
                 poolA[s + 3] += S0.meanCos(knnA[i], tea, shift: s) / Double(clips.count)
                 poolS[s + 3] += S0.meanCos(studentOff[i], tea, shift: s) / Double(clips.count)
             }
@@ -181,9 +181,9 @@ final class SynthesizerAttributionStage0bTests: XCTestCase {
                         rp.setStaticPitchShift(shifts[i])
                         rp.contentOverrideShift = 0
                         switch cnd.feature {
-                        case .student: rp.contentOverride = nil
-                        case .knnA(let r): rp.contentOverride = Self.mix(knnA[i], studentOff[i], r: r)
-                        case .knnB(let r): rp.contentOverride = Self.mix(knnB[i], studentOff[i], r: r)
+                            case .student: rp.contentOverride = nil
+                            case let .knnA(r): rp.contentOverride = Self.mix(knnA[i], studentOff[i], r: r)
+                            case let .knnB(r): rp.contentOverride = Self.mix(knnB[i], studentOff[i], r: r)
                         }
                         let y = LP.streamAligned(rp, clip.pcm)
                         XCTAssertEqual(y.count, clip.pcm.count * 3)

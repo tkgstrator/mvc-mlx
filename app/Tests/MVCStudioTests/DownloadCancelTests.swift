@@ -1,6 +1,6 @@
 import Foundation
-import XCTest
 @testable import MVCStudio
+import XCTest
 
 /// Cancelling a download must return the item to its on-disk state (never leave a stuck progress bar),
 /// and a LoRA voice must keep its base association when only label/icon are edited.

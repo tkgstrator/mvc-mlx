@@ -29,11 +29,11 @@ enum AdapterBaseResolver {
         profileBaseFilename: String?,
         weightsDirectory: URL,
         knownBaseFilenames: [String] = BaseModelCatalog.knownBaseFilenames,
-        legacyBaseFilename: String = BaseModelCatalog.legacyBaseFilename
+        legacyBaseFilename: String = BaseModelCatalog.legacyBaseFilename,
     ) -> AdapterBaseBinding {
         resolveDetailed(
             voiceURL: voiceURL, profileBaseFilename: profileBaseFilename, weightsDirectory: weightsDirectory,
-            knownBaseFilenames: knownBaseFilenames, legacyBaseFilename: legacyBaseFilename
+            knownBaseFilenames: knownBaseFilenames, legacyBaseFilename: legacyBaseFilename,
         ).binding
     }
 
@@ -43,7 +43,7 @@ enum AdapterBaseResolver {
         profileBaseFilename: String?,
         weightsDirectory: URL,
         knownBaseFilenames: [String] = BaseModelCatalog.knownBaseFilenames,
-        legacyBaseFilename: String = BaseModelCatalog.legacyBaseFilename
+        legacyBaseFilename: String = BaseModelCatalog.legacyBaseFilename,
     ) -> (binding: AdapterBaseBinding, kind: MVCVoiceSkipKind?) {
         let adapterName = voiceURL.lastPathComponent
         func fail(_ reason: String, _ kind: MVCVoiceSkipKind) -> (AdapterBaseBinding, MVCVoiceSkipKind?) {
@@ -62,7 +62,7 @@ enum AdapterBaseResolver {
         }
 
         let fm = FileManager.default
-        /// Outcome of looking a base filename up in the weights directory.
+        // Outcome of looking a base filename up in the weights directory.
         enum Lookup { case usable(URL), missing, invalid }
         func lookup(_ filename: String) -> Lookup {
             // A bare filename inside the weights directory only (no path traversal).
@@ -79,23 +79,23 @@ enum AdapterBaseResolver {
         if !provenance.isEmpty {
             if let sha = provenance.baseSHA256s.first {
                 for name in knownBaseFilenames {
-                    guard case .usable(let url) = lookup(name), let actual = try? SafetensorsHeader.sha256Hex(url: url) else { continue }
+                    guard case let .usable(url) = lookup(name), let actual = try? SafetensorsHeader.sha256Hex(url: url) else { continue }
                     if provenance.baseSHA256s.allSatisfy({ $0 == actual }) { return (.base(url), nil) }
                 }
                 guard let name = provenance.baseModel else {
                     return fail(missingBaseReason(adapterName, base: nil, sha: sha), .missingBase)
                 }
                 switch lookup(name) {
-                case .missing: return fail(missingBaseReason(adapterName, base: name, sha: sha), .missingBase)
-                case .invalid: return unusable(name)
-                case .usable(let url):
-                    // Known base with a differing digest: hand it to the loader so it throws the explicit mismatch error.
-                    if knownBaseFilenames.contains(name) { return (.base(url), nil) }
-                    // A renamed / external base is accepted only when its SHA-256 verifies.
-                    if let actual = try? SafetensorsHeader.sha256Hex(url: url), provenance.baseSHA256s.allSatisfy({ $0 == actual }) {
-                        return (.base(url), nil)
-                    }
-                    return fail("「\(adapterName)」のベースモデル \(name) の SHA-256 が一致しません", .baseMismatch)
+                    case .missing: return fail(missingBaseReason(adapterName, base: name, sha: sha), .missingBase)
+                    case .invalid: return unusable(name)
+                    case let .usable(url):
+                        // Known base with a differing digest: hand it to the loader so it throws the explicit mismatch error.
+                        if knownBaseFilenames.contains(name) { return (.base(url), nil) }
+                        // A renamed / external base is accepted only when its SHA-256 verifies.
+                        if let actual = try? SafetensorsHeader.sha256Hex(url: url), provenance.baseSHA256s.allSatisfy({ $0 == actual }) {
+                            return (.base(url), nil)
+                        }
+                        return fail("「\(adapterName)」のベースモデル \(name) の SHA-256 が一致しません", .baseMismatch)
                 }
             }
             // Filename-only provenance: never an arbitrary file.
@@ -106,9 +106,9 @@ enum AdapterBaseResolver {
                 return fail("「\(adapterName)」のベースモデル \(name) は SHA-256 が記録されていないため、未対応のベース名として読み込みません", .baseMismatch)
             }
             switch lookup(name) {
-            case .usable(let url): return (.base(url), nil)
-            case .missing: return fail(missingBaseReason(adapterName, base: name, sha: nil), .missingBase)
-            case .invalid: return unusable(name)
+                case let .usable(url): return (.base(url), nil)
+                case .missing: return fail(missingBaseReason(adapterName, base: name, sha: nil), .missingBase)
+                case .invalid: return unusable(name)
             }
         }
 
@@ -118,17 +118,17 @@ enum AdapterBaseResolver {
                 return fail("「\(adapterName)」のベースモデル \(name) は未対応のため読み込みません", .baseMismatch)
             }
             switch lookup(name) {
-            case .usable(let url): return (.base(url), nil)
-            case .missing: return fail(missingBaseReason(adapterName, base: name, sha: nil), .missingBase)
-            case .invalid: return unusable(name)
+                case let .usable(url): return (.base(url), nil)
+                case .missing: return fail(missingBaseReason(adapterName, base: name, sha: nil), .missingBase)
+                case .invalid: return unusable(name)
             }
         }
 
         // Tier 3: unmarked legacy adapter -> strictly the legacy base. Never a newer base.
         switch lookup(legacyBaseFilename) {
-        case .usable(let url): return (.base(url), nil)
-        case .missing: return fail(missingBaseReason(adapterName, base: legacyBaseFilename, sha: nil), .missingBase)
-        case .invalid: return unusable(legacyBaseFilename)
+            case let .usable(url): return (.base(url), nil)
+            case .missing: return fail(missingBaseReason(adapterName, base: legacyBaseFilename, sha: nil), .missingBase)
+            case .invalid: return unusable(legacyBaseFilename)
         }
     }
 
@@ -201,13 +201,13 @@ extension VoiceLoadPlan {
         for (key, e) in entries {
             let r = AdapterBaseResolver.resolveDetailed(voiceURL: e.url, profileBaseFilename: e.profileBase, weightsDirectory: directory)
             switch r.binding {
-            case .selfContained: plan.voiceURLs[key] = e.url
-            case .base(let base):
-                plan.voiceURLs[key] = e.url
-                plan.voiceBaseURLs[key] = base
-            case .unresolved(let reason):
-                plan.skipped[key] = reason
-                plan.skippedKinds[key] = r.kind ?? .invalidFile
+                case .selfContained: plan.voiceURLs[key] = e.url
+                case let .base(base):
+                    plan.voiceURLs[key] = e.url
+                    plan.voiceBaseURLs[key] = base
+                case let .unresolved(reason):
+                    plan.skipped[key] = reason
+                    plan.skippedKinds[key] = r.kind ?? .invalidFile
             }
         }
         return plan

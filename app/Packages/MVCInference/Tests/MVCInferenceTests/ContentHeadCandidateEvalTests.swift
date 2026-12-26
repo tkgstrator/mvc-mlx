@@ -66,13 +66,13 @@ final class ContentHeadCandidateEvalTests: XCTestCase {
 
     /// Streams `pcm` once untimed, then `runs` timed passes; returns the realigned last output and RTF p50 per run.
     private func stream(
-        _ pcm: [Float], preset: MVCLatencyPreset, runs: Int, reset: () -> Void, step: ([Float]) -> [Float]
+        _ pcm: [Float], preset: MVCLatencyPreset, runs: Int, reset: () -> Void, step: ([Float]) -> [Float],
     ) -> StreamResult {
         let n = preset.chunkSamplesIn
         let steadyFrom = preset.outputLagChunks + (60 + preset.chunkFrames - 1) / preset.chunkFrames
         var rtf: [Double] = []
         var last: [Float] = []
-        for run in 0...runs {
+        for run in 0 ... runs {
             reset()
             var times: [Double] = []
             var out: [Float] = []
@@ -80,7 +80,7 @@ final class ContentHeadCandidateEvalTests: XCTestCase {
             var pos = 0
             while pos + n <= pcm.count {
                 let t0 = CFAbsoluteTimeGetCurrent()
-                let o = step(Array(pcm[pos..<(pos + n)]))
+                let o = step(Array(pcm[pos ..< (pos + n)]))
                 times.append((CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
                 XCTAssertEqual(o.count, preset.chunkSamplesOut)
                 out += o
@@ -101,7 +101,7 @@ final class ContentHeadCandidateEvalTests: XCTestCase {
 
     private static func maxAbsDiff(_ a: [Float], _ b: [Float]) -> Float {
         var m: Float = 0
-        for i in 0..<min(a.count, b.count) { m = max(m, abs(a[i] - b[i])) }
+        for i in 0 ..< min(a.count, b.count) { m = max(m, abs(a[i] - b[i])) }
         return m
     }
 
@@ -169,7 +169,7 @@ final class ContentHeadCandidateEvalTests: XCTestCase {
             try autoreleasepool {
                 // Same zScale as MVCEngine so the replica-vs-engine bit-exact check below stays valid.
                 let rp = try StreamingPipelineReplica(
-                    contentURL: ws.content, rmvpeURL: ws.rmvpe, voiceURL: ws.voice, zScale: MVCV6Vits48MLX.defaultZScale
+                    contentURL: ws.content, rmvpeURL: ws.rmvpe, voiceURL: ws.voice, zScale: MVCV6Vits48MLX.defaultZScale,
                 )
                 print("[EVAL] \(tag) content heads=\(rp.content.lookaheadsMs) pitch heads=\(rp.rmvpe.lookaheadsMs)")
                 let off40 = rp.offline(pcm, contentHeadMs: 40)

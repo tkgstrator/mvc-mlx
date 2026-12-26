@@ -24,8 +24,8 @@ extension StudioViewModel {
     func bindDownloaderNotifications() {
         downloader.onDownloadFailed = { [weak self] itemID, message in
             guard let self, !self.needsInitialSetup else { return }
-            let name = self.downloader.items.first(where: { $0.id == itemID })?.name ?? itemID
-            self.toasts.show("\(name) のダウンロードに失敗しました: \(message)", kind: .error)
+            let name = downloader.items.first(where: { $0.id == itemID })?.name ?? itemID
+            toasts.show("\(name) のダウンロードに失敗しました: \(message)", kind: .error)
         }
     }
 

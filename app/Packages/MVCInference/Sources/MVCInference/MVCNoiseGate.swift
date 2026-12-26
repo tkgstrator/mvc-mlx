@@ -28,7 +28,7 @@ struct MVCNoiseGate {
     /// Number of queued (not yet consumed) input samples, 16 kHz domain.
     var pendingSamples16k: Int {
         var n = 0
-        for i in head..<queue.count { n += queue[i].remaining16k }
+        for i in head ..< queue.count { n += queue[i].remaining16k }
         return n
     }
 
@@ -96,14 +96,14 @@ struct MVCNoiseGate {
         if !open {
             if prevOpen {
                 let ramp = min(Self.rampSamples, n)
-                for i in 0..<ramp { y[lo + i] *= Float(ramp - 1 - i) / Float(max(1, ramp - 1)) }
-                for i in ramp..<n { y[lo + i] = 0 }
+                for i in 0 ..< ramp { y[lo + i] *= Float(ramp - 1 - i) / Float(max(1, ramp - 1)) }
+                for i in ramp ..< n { y[lo + i] = 0 }
             } else {
-                for i in 0..<n { y[lo + i] = 0 }
+                for i in 0 ..< n { y[lo + i] = 0 }
             }
         } else if !prevOpen {
             let ramp = min(Self.rampSamples, n)
-            for i in 0..<ramp { y[lo + i] *= Float(i) / Float(max(1, ramp - 1)) }
+            for i in 0 ..< ramp { y[lo + i] *= Float(i) / Float(max(1, ramp - 1)) }
         }
         prevOpen = open
     }

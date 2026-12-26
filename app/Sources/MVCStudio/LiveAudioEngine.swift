@@ -1,5 +1,5 @@
-import AVFoundation
 import AudioToolbox
+import AVFoundation
 import CoreAudio
 import Foundation
 import MVCInference
@@ -14,9 +14,11 @@ final class LiveAudioEngine: ObservableObject {
     @Published var monitorGain: Float = LiveDefaults.monitorGain {
         didSet { monitorPlayer.volume = monitorGain }
     }
+
     @Published var outputGain: Float = LiveDefaults.outputGain {
         didSet { outputPlayer.volume = outputGain }
     }
+
     @Published var lastError: String?
     var onChunkLatency: ((Double) -> Void)?
 
@@ -44,10 +46,10 @@ final class LiveAudioEngine: ObservableObject {
     /// Builds a strictly non-isolated `AVAudioNodeTapBlock` so CoreAudio's
     /// `RealtimeMessenger.mServiceQueue` never triggers Swift 6's `@MainActor`
     /// queue assertion (`_swift_task_checkIsolatedSwift` / `EXC_BREAKPOINT`).
-    internal nonisolated static func makeInputTapBlock(
+    nonisolated static func makeInputTapBlock(
         sampleRate hwSr: Double,
         channelCount hwCh: Int,
-        onPCM16: @escaping @Sendable ([Float]) -> Void
+        onPCM16: @escaping @Sendable ([Float]) -> Void,
     ) -> AVAudioNodeTapBlock {
         let chCount = max(1, hwCh)
         return { buffer, _ in
@@ -56,9 +58,9 @@ final class LiveAudioEngine: ObservableObject {
             guard count > 0 else { return }
             var mono = [Float](repeating: 0, count: count)
             let scale = 1.0 / Float(chCount)
-            for c in 0..<chCount {
+            for c in 0 ..< chCount {
                 let ptr = chData[c]
-                for i in 0..<count { mono[i] += ptr[i] * scale }
+                for i in 0 ..< count { mono[i] += ptr[i] * scale }
             }
             let pcm16 = Self.resampleLinear(mono, from: hwSr, to: Double(MVCConstants.inSR))
             onPCM16(pcm16)
@@ -74,13 +76,13 @@ final class LiveAudioEngine: ObservableObject {
             kAudioUnitScope_Global,
             0,
             &dev,
-            UInt32(MemoryLayout<AudioDeviceID>.size)
+            UInt32(MemoryLayout<AudioDeviceID>.size),
         )
         guard status == noErr else {
             throw NSError(
                 domain: NSOSStatusErrorDomain,
                 code: Int(status),
-                userInfo: [NSLocalizedDescriptionKey: "オーディオデバイスの設定に失敗しました (OSStatus \(status))"]
+                userInfo: [NSLocalizedDescriptionKey: "オーディオデバイスの設定に失敗しました (OSStatus \(status))"],
             )
         }
     }
@@ -90,7 +92,7 @@ final class LiveAudioEngine: ObservableObject {
         inputDeviceID: AudioDeviceID = 0,
         outputDeviceID: AudioDeviceID = 0,
         monitorDeviceID: AudioDeviceID = 0,
-        monitorEnabled: Bool = false
+        monitorEnabled: Bool = false,
     ) {
         guard !isRunning else { return }
         sessionGeneration += 1
@@ -99,11 +101,11 @@ final class LiveAudioEngine: ObservableObject {
             lastError = "モデルが未ロードです。"
             return
         }
-        self.mvcEngine = engine
-        self.chunkSamplesIn = snap.chunkSamplesIn
-        self.outSampleRate = snap.sampleRateOut
-        self.pending16k.removeAll(keepingCapacity: true)
-        self.lastError = nil
+        mvcEngine = engine
+        chunkSamplesIn = snap.chunkSamplesIn
+        outSampleRate = snap.sampleRateOut
+        pending16k.removeAll(keepingCapacity: true)
+        lastError = nil
         metrics.reset()
         waveform.clear()
 
@@ -128,12 +130,12 @@ final class LiveAudioEngine: ObservableObject {
                 commonFormat: .pcmFormatFloat32,
                 sampleRate: Double(outSampleRate),
                 channels: 2,
-                interleaved: false
+                interleaved: false,
             ) else {
                 lastError = "出力フォーマットの初期化に失敗しました。"
                 return
             }
-            self.outputFormat = outFmt
+            outputFormat = outFmt
             outputEngine.attach(outputPlayer)
             outputEngine.connect(outputPlayer, to: outputEngine.mainMixerNode, format: outFmt)
             outputPlayer.volume = outputGain
@@ -150,14 +152,14 @@ final class LiveAudioEngine: ObservableObject {
                 mEng.prepare()
                 try mEng.start()
                 mPlayer.play()
-                self.monitorEngine = mEng
-                self.monitorPlayer = mPlayer
+                monitorEngine = mEng
+                monitorPlayer = mPlayer
             }
 
             inputNode.removeTap(onBus: 0)
             let tapBlock = Self.makeInputTapBlock(
                 sampleRate: hwFormat.sampleRate,
-                channelCount: Int(hwFormat.channelCount)
+                channelCount: Int(hwFormat.channelCount),
             ) { [weak self] pcm16 in
                 Task { @MainActor [weak self] in
                     self?.enqueueInput(pcm16)
@@ -242,35 +244,34 @@ final class LiveAudioEngine: ObservableObject {
                 guard let self else { return }
                 // The session this chunk belonged to ended (stop/start or preset reconfiguration): its audio
                 // and timing are obsolete and `inflight` now belongs to the new session — touch nothing.
-                guard generation == self.sessionGeneration else {
-                    self.droppedStaleChunks += 1
+                guard generation == sessionGeneration else {
+                    droppedStaleChunks += 1
                     return
                 }
                 if Self.isStaleChunkResult(outSamples, computeMs: computeMs) {
-                    self.droppedStaleChunks += 1
+                    droppedStaleChunks += 1
                 } else {
-                    if self.isRunning {
-                        self.metrics.record(computeMs: computeMs, chunkMs: chunkMs)
-                        self.waveform.pushOutput(outSamples)
-                        self.onChunkLatency?(computeMs)
+                    if isRunning {
+                        metrics.record(computeMs: computeMs, chunkMs: chunkMs)
+                        waveform.pushOutput(outSamples)
+                        onChunkLatency?(computeMs)
                     }
-                    self.schedulePlayback(outSamples)
+                    schedulePlayback(outSamples)
                 }
-                self.inflight = false
-                self.pumpNextChunk()
+                inflight = false
+                pumpNextChunk()
             }
         }
     }
 
     private func schedulePlayback(_ samples: [Float]) {
-        guard isRunning, let fmt = outputFormat, !samples.isEmpty else { return }
-        guard let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
+        guard isRunning, let fmt = outputFormat, !samples.isEmpty, let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
         buf.frameLength = AVAudioFrameCount(samples.count)
         let chCount = Int(fmt.channelCount)
         if let chData = buf.floatChannelData {
             samples.withUnsafeBufferPointer { src in
                 guard let base = src.baseAddress else { return }
-                for c in 0..<chCount {
+                for c in 0 ..< chCount {
                     chData[c].update(from: base, count: samples.count)
                 }
             }
@@ -312,7 +313,7 @@ final class LiveAudioEngine: ObservableObject {
         let nOut = max(1, Int((Double(input.count) * dstSr / srcSr).rounded()))
         var out = [Float](repeating: 0, count: nOut)
         let ratio = Double(input.count - 1) / Double(max(1, nOut - 1))
-        for i in 0..<nOut {
+        for i in 0 ..< nOut {
             let pos = Double(i) * ratio
             let lo = Int(pos)
             let hi = min(input.count - 1, lo + 1)
@@ -341,9 +342,9 @@ final class LiveAudioEngine: ObservableObject {
             if let chData = buf.floatChannelData {
                 let base = mono.count
                 mono.append(contentsOf: repeatElement(Float(0), count: n))
-                for c in 0..<chCount {
+                for c in 0 ..< chCount {
                     let ptr = chData[c]
-                    for i in 0..<n { mono[base + i] += ptr[i] * scale }
+                    for i in 0 ..< n { mono[base + i] += ptr[i] * scale }
                 }
             }
             if n < Int(chunkCap) && file.framePosition >= file.length { break }
@@ -357,7 +358,7 @@ final class LiveAudioEngine: ObservableObject {
     nonisolated static func encodeWavPcm16(_ samples: [Float], sampleRate: Int) -> Data {
         let byteCount = samples.count * 2
         var data = Data(capacity: 44 + byteCount)
-        func appendLE<T: FixedWidthInteger>(_ val: T) {
+        func appendLE(_ val: some FixedWidthInteger) {
             var v = val.littleEndian
             withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
         }
@@ -388,7 +389,7 @@ final class LiveAudioEngine: ObservableObject {
         guard let enumerator = FileManager.default.enumerator(
             at: folder,
             includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
+            options: [.skipsHiddenFiles],
         ) else {
             return []
         }
@@ -406,7 +407,7 @@ final class LiveAudioEngine: ObservableObject {
         _ samples: [Float],
         sampleRate: Int,
         format: AudioExportFormat,
-        to url: URL
+        to url: URL,
     ) throws {
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
@@ -423,60 +424,59 @@ final class LiveAudioEngine: ObservableObject {
             commonFormat: .pcmFormatFloat32,
             sampleRate: Double(sampleRate),
             channels: 1,
-            interleaved: false
+            interleaved: false,
         ), let buffer = AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: AVAudioFrameCount(max(1, samples.count))) else {
             throw NSError(domain: "MVCStudio", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to create audio buffer"])
         }
         buffer.frameLength = AVAudioFrameCount(samples.count)
         if let ch = buffer.floatChannelData?[0] {
-            for i in 0..<samples.count {
+            for i in 0 ..< samples.count {
                 ch[i] = max(-1.0, min(1.0, samples[i]))
             }
         }
 
-        let settings: [String: Any]
-        switch format {
-        case .wav16:
-            settings = [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: Double(sampleRate),
-                AVNumberOfChannelsKey: 1,
-                AVLinearPCMBitDepthKey: 16,
-                AVLinearPCMIsFloatKey: false,
-                AVLinearPCMIsBigEndianKey: false,
-                AVLinearPCMIsNonInterleaved: false,
-            ]
-        case .wav24:
-            settings = [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: Double(sampleRate),
-                AVNumberOfChannelsKey: 1,
-                AVLinearPCMBitDepthKey: 24,
-                AVLinearPCMIsFloatKey: false,
-                AVLinearPCMIsBigEndianKey: false,
-                AVLinearPCMIsNonInterleaved: false,
-            ]
-        case .flac:
-            settings = [
-                AVFormatIDKey: kAudioFormatFLAC,
-                AVSampleRateKey: Double(sampleRate),
-                AVNumberOfChannelsKey: 1,
-                AVLinearPCMBitDepthKey: 24,
-            ]
-        case .m4a:
-            settings = [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: Double(sampleRate),
-                AVNumberOfChannelsKey: 1,
-                AVEncoderBitRateKey: 256_000,
-            ]
+        let settings: [String: Any] = switch format {
+            case .wav16:
+                [
+                    AVFormatIDKey: kAudioFormatLinearPCM,
+                    AVSampleRateKey: Double(sampleRate),
+                    AVNumberOfChannelsKey: 1,
+                    AVLinearPCMBitDepthKey: 16,
+                    AVLinearPCMIsFloatKey: false,
+                    AVLinearPCMIsBigEndianKey: false,
+                    AVLinearPCMIsNonInterleaved: false,
+                ]
+            case .wav24:
+                [
+                    AVFormatIDKey: kAudioFormatLinearPCM,
+                    AVSampleRateKey: Double(sampleRate),
+                    AVNumberOfChannelsKey: 1,
+                    AVLinearPCMBitDepthKey: 24,
+                    AVLinearPCMIsFloatKey: false,
+                    AVLinearPCMIsBigEndianKey: false,
+                    AVLinearPCMIsNonInterleaved: false,
+                ]
+            case .flac:
+                [
+                    AVFormatIDKey: kAudioFormatFLAC,
+                    AVSampleRateKey: Double(sampleRate),
+                    AVNumberOfChannelsKey: 1,
+                    AVLinearPCMBitDepthKey: 24,
+                ]
+            case .m4a:
+                [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC,
+                    AVSampleRateKey: Double(sampleRate),
+                    AVNumberOfChannelsKey: 1,
+                    AVEncoderBitRateKey: 256_000,
+                ]
         }
 
         let outFile = try AVAudioFile(
             forWriting: url,
             settings: settings,
             commonFormat: .pcmFormatFloat32,
-            interleaved: false
+            interleaved: false,
         )
         try outFile.write(from: buffer)
     }

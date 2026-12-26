@@ -95,7 +95,7 @@ final class StreamingPipelineReplica {
         eval(ph)
         let flat = ph.asType(.float32).asArray(Float.self)
         let d = MVCConstants.contentDim
-        return (0..<(flat.count / d)).map { Array(flat[($0 * d)..<(($0 + 1) * d)]) }
+        return (0 ..< (flat.count / d)).map { Array(flat[($0 * d) ..< (($0 + 1) * d)]) }
     }
 
     /// Same contract as `MVCEngine.step(_:padInitial: true)`: one chunk in, `chunkSamplesOut` out.
@@ -121,17 +121,17 @@ final class StreamingPipelineReplica {
                 let h = hzMx.asType(.float32).asArray(Float.self)
                 let u = uvMx.asType(.float32).asArray(Float.self)
                 let c = cfMx.asType(.float32).asArray(Float.self)
-                for i in 0..<nPitch { pitchFifo.append((h[i], u[i], c[i])) }
+                for i in 0 ..< nPitch { pitchFifo.append((h[i], u[i], c[i])) }
             }
             let nPh = phMx.dim(1)
             if nPh > 0 {
                 let flat = phMx.asType(.float32).asArray(Float.self)
                 let d = MVCConstants.contentDim
-                for i in 0..<nPh {
+                for i in 0 ..< nPh {
                     if let ov = contentOverride, !ov.isEmpty {
                         contentFifo.append(ov[min(max(contentEmitted + contentOverrideShift, 0), ov.count - 1)])
                     } else {
-                        contentFifo.append(Array(flat[(i * d)..<((i + 1) * d)]))
+                        contentFifo.append(Array(flat[(i * d) ..< ((i + 1) * d)]))
                     }
                     contentEmitted += 1
                 }
@@ -153,7 +153,7 @@ final class StreamingPipelineReplica {
             var cf = [Float](repeating: 0, count: m)
             var ph: [[Float]] = []
             ph.reserveCapacity(m)
-            for i in 0..<m {
+            for i in 0 ..< m {
                 let (h, u, c) = pitchFifo.removeFirst()
                 hz[i] = h
                 uv[i] = u > 0.5 ? 1.0 : 0.0
@@ -161,7 +161,7 @@ final class StreamingPipelineReplica {
                 ph.append(contentFifo.removeFirst())
             }
             let shifted = tracker.step(hz: hz, uv: uv, conf: cf)
-            for i in 0..<m {
+            for i in 0 ..< m {
                 genPh.append(ph[i])
                 genHz.append(shifted[i])
                 genUV.append(uv[i])
@@ -172,9 +172,9 @@ final class StreamingPipelineReplica {
         let fresh = avail - lg
         var phFlat: [Float] = []
         phFlat.reserveCapacity(avail * MVCConstants.contentDim)
-        for i in 0..<avail { phFlat.append(contentsOf: genPh[i]) }
-        let hzWin = Array(genHz[0..<avail])
-        let uvWin = Array(genUV[0..<avail])
+        for i in 0 ..< avail { phFlat.append(contentsOf: genPh[i]) }
+        let hzWin = Array(genHz[0 ..< avail])
+        let uvWin = Array(genUV[0 ..< avail])
         genPh.removeFirst(fresh)
         genHz.removeFirst(fresh)
         genUV.removeFirst(fresh)
@@ -196,12 +196,12 @@ final class StreamingPipelineReplica {
         let cf = cfMx.asType(.float32).asArray(Float.self)
         let ph = phMx.asType(.float32).asArray(Float.self)
         let n = min(hz.count, ph.count / MVCConstants.contentDim)
-        let shifted = tracker.step(hz: Array(hz[0..<n]), uv: Array(uv[0..<n]), conf: Array(cf[0..<n]))
-        let y = v6.forward(ph: Array(ph[0..<(n * MVCConstants.contentDim)]), f0: shifted, uv: Array(uv[0..<n]))
+        let shifted = tracker.step(hz: Array(hz[0 ..< n]), uv: Array(uv[0 ..< n]), conf: Array(cf[0 ..< n]))
+        let y = v6.forward(ph: Array(ph[0 ..< (n * MVCConstants.contentDim)]), f0: shifted, uv: Array(uv[0 ..< n]))
         eval(y)
         var out = y.asType(.float32).asArray(Float.self)
         reset()
         if out.count < targetLen { out += [Float](repeating: 0, count: targetLen - out.count) }
-        return Array(out[0..<targetLen])
+        return Array(out[0 ..< targetLen])
     }
 }

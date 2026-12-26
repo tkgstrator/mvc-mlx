@@ -86,7 +86,7 @@ public enum BaseModelCatalog {
             hfRepo: "ultemica/mvc-mlx",
             hfPath: "mvc_v6_base_jp_48k.safetensors",
             url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/mvc_v6_base_jp_48k.safetensors?download=true",
-            sha256: "cd7c72bb3280eb576ae8f38a9a4154760561d4d377575492c697ba17bc94da7e"
+            sha256: "cd7c72bb3280eb576ae8f38a9a4154760561d4d377575492c697ba17bc94da7e",
         ),
         BaseModelSpec(
             id: "mvc_v6_base_48k",
@@ -100,7 +100,7 @@ public enum BaseModelCatalog {
             hfRepo: "ultemica/mvc-mlx",
             hfPath: "mvc_v6_base_48k.safetensors",
             url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/mvc_v6_base_48k.safetensors?download=true",
-            sha256: "32f02f34b93e231c8c25078e141c331b209a25b283cad2f094f9d144aba04d41"
+            sha256: "32f02f34b93e231c8c25078e141c331b209a25b283cad2f094f9d144aba04d41",
         ),
         BaseModelSpec(
             id: "content_student_v3",
@@ -114,7 +114,7 @@ public enum BaseModelCatalog {
             hfRepo: "ultemica/mvc-mlx",
             hfPath: "content_student_v3.safetensors",
             url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/content_student_v3.safetensors?download=true",
-            sha256: "af8159c872300d8ba8cbd51aec589ebc3e8aacc3436b8cb4fda097801fc77bd2"
+            sha256: "af8159c872300d8ba8cbd51aec589ebc3e8aacc3436b8cb4fda097801fc77bd2",
         ),
         BaseModelSpec(
             id: "rmvpe_student",
@@ -128,7 +128,7 @@ public enum BaseModelCatalog {
             hfRepo: "ultemica/mvc-mlx",
             hfPath: "rmvpe_student.safetensors",
             url: "https://huggingface.co/ultemica/mvc-mlx/resolve/main/rmvpe_student.safetensors?download=true",
-            sha256: "199e7b083028e7880aea002df7b1aa0a121920c88cbeee1110f03414476c8980"
+            sha256: "199e7b083028e7880aea002df7b1aa0a121920c88cbeee1110f03414476c8980",
         ),
     ]
 }
@@ -160,7 +160,7 @@ private final class DownloadDelegateBridge: NSObject, URLSessionDownloadDelegate
         downloadTask: URLSessionDownloadTask,
         didWriteData bytesWritten: Int64,
         totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
+        totalBytesExpectedToWrite: Int64,
     ) {
         onProgress?(downloadTask, totalBytesWritten, totalBytesExpectedToWrite)
     }
@@ -210,7 +210,7 @@ public final class ModelDownloadManager: ObservableObject {
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 60
         cfg.timeoutIntervalForResource = 3600
-        self.session = URLSession(configuration: cfg, delegate: bridge, delegateQueue: nil)
+        session = URLSession(configuration: cfg, delegate: bridge, delegateQueue: nil)
 
         bridge.onProgress = { [weak self] task, written, expected in
             Task { @MainActor [weak self] in
@@ -246,7 +246,7 @@ public final class ModelDownloadManager: ObservableObject {
     }
 
     public func setWeightsDirectory(_ dir: URL) {
-        self.weightsDirectory = dir
+        weightsDirectory = dir
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         refreshInstalledStates()
     }
@@ -258,7 +258,8 @@ public final class ModelDownloadManager: ObservableObject {
     public func loadCachedManifest() {
         guard let data = try? Data(contentsOf: manifestCacheURL),
               let manifest = try? JSONDecoder().decode(ModelManifest.self, from: data),
-              !manifest.models.isEmpty else {
+              !manifest.models.isEmpty
+        else {
             items = BaseModelCatalog.fallbackItems
             manifestStatus = "Built-in catalog (\(items.count) models)"
             return
@@ -284,7 +285,7 @@ public final class ModelDownloadManager: ObservableObject {
             var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
             req.setValue("MVCStudio/0.1.2", forHTTPHeaderField: "User-Agent")
             let (data, resp) = try await URLSession.shared.data(for: req)
-            if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            if let http = resp as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
                 manifestStatus = "Sync failed (HTTP \(http.statusCode)) — using cached catalog"
                 return false
             }
@@ -372,20 +373,20 @@ public final class ModelDownloadManager: ObservableObject {
         for spec in requiredItems {
             let est = Self.parseSizeHintMB(spec.sizeHint) ?? 1.0
             switch states[spec.id] ?? .notInstalled {
-            case .installed(let sizeMB):
-                let sz = max(sizeMB, 0.01)
-                downloaded += sz
-                total += sz
-            case .downloading(let progress, let writtenMB, let totalMB):
-                if totalMB > 0 {
-                    downloaded += min(writtenMB, totalMB)
-                    total += totalMB
-                } else {
-                    downloaded += est * min(1.0, max(0.0, progress))
+                case let .installed(sizeMB):
+                    let sz = max(sizeMB, 0.01)
+                    downloaded += sz
+                    total += sz
+                case let .downloading(progress, writtenMB, totalMB):
+                    if totalMB > 0 {
+                        downloaded += min(writtenMB, totalMB)
+                        total += totalMB
+                    } else {
+                        downloaded += est * min(1.0, max(0.0, progress))
+                        total += est
+                    }
+                case .notInstalled, .failed:
                     total += est
-                }
-            case .notInstalled, .failed:
-                total += est
             }
         }
         return (downloaded, total)
@@ -500,7 +501,7 @@ public final class ModelDownloadManager: ObservableObject {
         } else {
             states[itemID] = state
         }
-        if case .failed(let message) = state {
+        if case let .failed(message) = state {
             onDownloadFailed?(itemID, message)
         }
     }
@@ -518,7 +519,7 @@ public final class ModelDownloadManager: ObservableObject {
         guard let meta = activeTasks.removeValue(forKey: task.taskIdentifier) else { return }
         taskByItemID.removeValue(forKey: meta.itemID)
 
-        if let http = task.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+        if let http = task.response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
             let msg = http.statusCode == 404
                 ? "HTTP 404 (Hugging Face に未配置 — models.json または URL を確認してください)"
                 : "HTTP \(http.statusCode)"
@@ -528,7 +529,8 @@ public final class ModelDownloadManager: ObservableObject {
 
         do {
             if let expected = meta.expectedSHA256?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-               !expected.isEmpty {
+               !expected.isEmpty
+            {
                 let actual = try Self.sha256Hex(of: copiedTempURL)
                 guard actual == expected else {
                     setState(itemID: meta.itemID, state: .failed("SHA-256 mismatch (expected \(expected.prefix(8))..., got \(actual.prefix(8))...)"))
@@ -568,7 +570,8 @@ public final class ModelDownloadManager: ObservableObject {
         let normalized = raw.replacingOccurrences(of: "/blob/", with: "/resolve/")
         guard let url = URL(string: normalized),
               let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http" || scheme == "file" else {
+              scheme == "https" || scheme == "http" || scheme == "file"
+        else {
             return nil
         }
         return url
@@ -582,7 +585,8 @@ public final class ModelDownloadManager: ObservableObject {
 
     public nonisolated static func fileSizeMB(at url: URL) -> Double? {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-              let bytes = attrs[.size] as? NSNumber else {
+              let bytes = attrs[.size] as? NSNumber
+        else {
             return nil
         }
         return bytes.doubleValue / (1024.0 * 1024.0)

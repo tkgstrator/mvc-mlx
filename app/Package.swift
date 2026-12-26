@@ -18,7 +18,7 @@ let package = Package(
             dependencies: [
                 .product(name: "MVCInference", package: "MVCInference"),
             ],
-            path: "Sources/MVCStudio"
+            path: "Sources/MVCStudio",
         ),
         .testTarget(
             name: "MVCStudioTests",
@@ -26,7 +26,7 @@ let package = Package(
                 .product(name: "MVCInference", package: "MVCInference"),
                 "MVCStudio",
             ],
-            path: "Tests/MVCStudioTests"
+            path: "Tests/MVCStudioTests",
         ),
-    ]
+    ],
 )

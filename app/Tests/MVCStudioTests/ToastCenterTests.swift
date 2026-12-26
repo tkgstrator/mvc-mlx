@@ -1,6 +1,6 @@
 import Foundation
-import XCTest
 @testable import MVCStudio
+import XCTest
 
 @MainActor
 final class ToastCenterTests: XCTestCase {
@@ -17,7 +17,7 @@ final class ToastCenterTests: XCTestCase {
 
     func testQueueCapsVisibleAndPromotesInFIFOOrder() {
         let center = ToastCenter(maxVisible: 3, durationFor: { _ in 60 })
-        for i in 1...5 { center.show("m\(i)", kind: .info) }
+        for i in 1 ... 5 { center.show("m\(i)", kind: .info) }
         XCTAssertEqual(center.visible.map(\.message), ["m1", "m2", "m3"])
         XCTAssertEqual(center.pending.map(\.message), ["m4", "m5"])
 

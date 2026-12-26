@@ -14,7 +14,7 @@ public enum MVCBaseCatalog {
     /// Filenames a trained LoRA artifact must NEVER be written to (bases + frontends), compared case-insensitively
     /// because the default macOS file system is case-insensitive.
     public static let reservedFilenames: Set<String> = Set(
-        (knownFilenames + [contentFrontendFilename, pitchFrontendFilename]).map { $0.lowercased() }
+        (knownFilenames + [contentFrontendFilename, pitchFrontendFilename]).map { $0.lowercased() },
     )
 }
 

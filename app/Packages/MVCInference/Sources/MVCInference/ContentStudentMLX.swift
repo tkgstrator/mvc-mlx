@@ -43,24 +43,24 @@ public final class ContentStudentMLX {
 
     public init(safetensorsURL: URL) throws {
         let loaded = try MLX.loadArrays(url: safetensorsURL)
-        self.p = loaded
-        self.dim = try mvcMetaInts(loaded, "meta.dim")[0]
-        self.blocks = try mvcMetaInts(loaded, "meta.blocks")[0]
-        self.headsN = try mvcMetaInts(loaded, "meta.heads")[0]
-        self.headDim = self.dim / self.headsN
-        self.window = try mvcMetaInts(loaded, "meta.window")[0]
-        self.posKernel = try mvcMetaInts(loaded, "meta.pos_kernel")[0]
-        self.posPad = self.posKernel - 1
-        self.nMels = try mvcMetaInts(loaded, "meta.n_mels")[0]
-        self.isConv2dStem = (try mvcMetaInts(loaded, "meta.stem_conv2d")[0]) != 0
-        self.lookaheadsMs = try mvcMetaInts(loaded, "meta.lookaheads_ms")
-        self.dtype = loaded["b0.qkv.wt"]?.dtype ?? .float16
+        p = loaded
+        dim = try mvcMetaInts(loaded, "meta.dim")[0]
+        blocks = try mvcMetaInts(loaded, "meta.blocks")[0]
+        headsN = try mvcMetaInts(loaded, "meta.heads")[0]
+        headDim = dim / headsN
+        window = try mvcMetaInts(loaded, "meta.window")[0]
+        posKernel = try mvcMetaInts(loaded, "meta.pos_kernel")[0]
+        posPad = posKernel - 1
+        nMels = try mvcMetaInts(loaded, "meta.n_mels")[0]
+        isConv2dStem = try (mvcMetaInts(loaded, "meta.stem_conv2d")[0]) != 0
+        lookaheadsMs = try mvcMetaInts(loaded, "meta.lookaheads_ms")
+        dtype = loaded["b0.qkv.wt"]?.dtype ?? .float16
     }
 
     public func initState(batch: Int = 1) -> State {
-        let conv = (0..<blocks).map { _ in MLXArray.zeros([batch, posPad, dim], dtype: dtype) }
-        let k = (0..<blocks).map { _ in MLXArray.zeros([batch, headsN, window, headDim], dtype: dtype) }
-        let v = (0..<blocks).map { _ in MLXArray.zeros([batch, headsN, window, headDim], dtype: dtype) }
+        let conv = (0 ..< blocks).map { _ in MLXArray.zeros([batch, posPad, dim], dtype: dtype) }
+        let k = (0 ..< blocks).map { _ in MLXArray.zeros([batch, headsN, window, headDim], dtype: dtype) }
+        let v = (0 ..< blocks).map { _ in MLXArray.zeros([batch, headsN, window, headDim], dtype: dtype) }
         let stem: [MLXArray]? = isConv2dStem ? [
             MLXArray.zeros([batch, 2, nMels, 1], dtype: dtype),
             MLXArray.zeros([batch, 2, nMels / 2, 32], dtype: dtype),
@@ -80,7 +80,7 @@ public final class ContentStudentMLX {
         stemIn: [MLXArray]?,
         convIn: [MLXArray],
         kIn: [MLXArray],
-        vIn: [MLXArray]
+        vIn: [MLXArray],
     ) -> (MLXArray, [MLXArray]?, [MLXArray], [MLXArray], [MLXArray]) {
         let B = mel.dim(0)
         let n = mel.dim(1)
@@ -89,8 +89,8 @@ public final class ContentStudentMLX {
         let W = window
 
         // Band-causal mask over keys = [W cached | n new]
-        let qi = MLXArray(0..<Int32(n)).expandedDimensions(axis: 1)          // [n, 1]
-        let kj = MLXArray(0..<Int32(W + n)).expandedDimensions(axis: 0)      // [1, W+n]
+        let qi = MLXArray(0 ..< Int32(n)).expandedDimensions(axis: 1) // [n, 1]
+        let kj = MLXArray(0 ..< Int32(W + n)).expandedDimensions(axis: 0) // [1, W+n]
         let maskBool = (kj .> qi) .&& (kj .<= (Int32(W) + qi)) .&& (kj .>= (Int32(W) - nvArr))
         let scale = Float(1.0 / sqrt(Double(hd)))
 
@@ -124,7 +124,7 @@ public final class ContentStudentMLX {
         nextK.reserveCapacity(blocks)
         nextV.reserveCapacity(blocks)
 
-        for i in 0..<blocks {
+        for i in 0 ..< blocks {
             let y = mvcLayerNorm(x, p, "b\(i).norm_pos")
             let yc = concatenated([convIn[i], y], axis: 1)
             nextConv.append(yc[0..., (yc.dim(1) - posPad)..., 0...])
@@ -162,17 +162,17 @@ public final class ContentStudentMLX {
             let melChunk = args[0]
             let nvArr = args[1]
             var off = 2
-            let stemIn: [MLXArray]? = nStem > 0 ? Array(args[off..<(off + nStem)]) : nil
+            let stemIn: [MLXArray]? = nStem > 0 ? Array(args[off ..< (off + nStem)]) : nil
             off += nStem
-            let convIn = Array(args[off..<(off + nb)])
+            let convIn = Array(args[off ..< (off + nb)])
             off += nb
-            let kIn = Array(args[off..<(off + nb)])
+            let kIn = Array(args[off ..< (off + nb)])
             off += nb
-            let vIn = Array(args[off..<(off + nb)])
-            let (h, nextStem, nextConv, nextK, nextV) = self.backboneArrays(
-                melChunk, nvArr: nvArr, stemIn: stemIn, convIn: convIn, kIn: kIn, vIn: vIn
+            let vIn = Array(args[off ..< (off + nb)])
+            let (h, nextStem, nextConv, nextK, nextV) = backboneArrays(
+                melChunk, nvArr: nvArr, stemIn: stemIn, convIn: convIn, kIn: kIn, vIn: vIn,
             )
-            let out = self.head(h, index: j)
+            let out = head(h, index: j)
             var res: [MLXArray] = [out]
             if let ns = nextStem { res.append(contentsOf: ns) }
             res.append(contentsOf: nextConv)
@@ -205,14 +205,14 @@ public final class ContentStudentMLX {
         let out = res[0]
         var off = 1
         if nStem > 0 {
-            state.stem = Array(res[off..<(off + nStem)])
+            state.stem = Array(res[off ..< (off + nStem)])
             off += nStem
         }
-        state.conv = Array(res[off..<(off + nb)])
+        state.conv = Array(res[off ..< (off + nb)])
         off += nb
-        state.k = Array(res[off..<(off + nb)])
+        state.k = Array(res[off ..< (off + nb)])
         off += nb
-        state.v = Array(res[off..<(off + nb)])
+        state.v = Array(res[off ..< (off + nb)])
         state.nv = min(Int32(window), state.nv + Int32(n))
 
         state.lastOut = out[0..., (n - 1)..., 0...]
@@ -237,9 +237,9 @@ public final class ContentStudentMLX {
         let d = resolvedMs / MVCConstants.frameMs
         let T = mel.dim(1)
         let (h, _, _, _, _) = backboneArrays(
-            mel, nvArr: MLXArray(Int32(0)), stemIn: st.stem, convIn: st.conv, kIn: st.k, vIn: st.v
+            mel, nvArr: MLXArray(Int32(0)), stemIn: st.stem, convIn: st.conv, kIn: st.k, vIn: st.v,
         )
-        let idx = minimum(MLXArray(0..<Int32(T)) + Int32(d), MLXArray(Int32(T - 1)))
+        let idx = minimum(MLXArray(0 ..< Int32(T)) + Int32(d), MLXArray(Int32(T - 1)))
         return head(h[0..., idx, 0...], index: j)
     }
 }

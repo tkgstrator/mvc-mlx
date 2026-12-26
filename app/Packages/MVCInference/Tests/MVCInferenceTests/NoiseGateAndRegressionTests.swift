@@ -26,7 +26,7 @@ final class NoiseGateAndRegressionTests: XCTestCase {
         let n = 40 * 960
         let speech = SyntheticFixtures.speechLike(seconds: Double(n) / 16000.0, seed: 9)
         var g = SyntheticFixtures.RNG(3)
-        return (0..<n).map { i in (i >= burstStart && i < burstEnd) ? speech[i] : 1e-4 * g.next() }
+        return (0 ..< n).map { i in (i >= burstStart && i < burstEnd) ? speech[i] : 1e-4 * g.next() }
     }
 
     private func setGate(_ e: MVCEngine, ms: Int, db: Double, hangoverMs: Int) {
@@ -49,23 +49,23 @@ final class NoiseGateAndRegressionTests: XCTestCase {
         for preset in MVCLatencyPreset.all {
             setGate(e, ms: preset.latencyMs, db: -200, hangoverMs: 240)
             let open = e.convertUtterance(pcm, mode: .stream).0
-            XCTAssertGreaterThan(AudioMetrics.rms(open[(hi - 4800)..<hi]), 1e-3, "phrase end must carry audio")
+            XCTAssertGreaterThan(AudioMetrics.rms(open[(hi - 4800) ..< hi]), 1e-3, "phrase end must carry audio")
             for hang in [0, 240] {
                 setGate(e, ms: preset.latencyMs, db: -50, hangoverMs: hang)
                 let gated = e.convertUtterance(pcm, mode: .stream).0
                 let tag = "\(preset.latencyMs) ms / hangover \(hang) ms"
                 XCTAssertEqual(gated.count, open.count)
                 // The gate starts open (as before E2): the first `ramp` samples are the anti-click fade-out.
-                XCTAssertTrue(gated[ramp..<lo].allSatisfy { $0 == 0 }, "\(tag): pre-onset silence must stay gated")
-                XCTAssertEqual(Array(gated[(lo + ramp)..<hi]), Array(open[(lo + ramp)..<hi]),
+                XCTAssertTrue(gated[ramp ..< lo].allSatisfy { $0 == 0 }, "\(tag): pre-onset silence must stay gated")
+                XCTAssertEqual(Array(gated[(lo + ramp) ..< hi]), Array(open[(lo + ramp) ..< hi]),
                                "\(tag): burst (incl. its last \(preset.algorithmicLatencyMs) ms) must pass unclipped")
-                for i in 1..<ramp {
+                for i in 1 ..< ramp {
                     XCTAssertEqual(gated[lo + i], open[lo + i] * Float(i) / Float(ramp - 1), accuracy: 1e-7, "\(tag): onset ramp")
                 }
                 // Hangover is exact (chunk-aligned for every preset): the silent tail is passed for precisely
                 // `hang` ms of output time, then the gate closes (24-sample fade, then true silence).
                 let closeAt = hi + hang * 48
-                XCTAssertEqual(Array(gated[hi..<closeAt]), Array(open[hi..<closeAt]),
+                XCTAssertEqual(Array(gated[hi ..< closeAt]), Array(open[hi ..< closeAt]),
                                "\(tag): tail must be passed for exactly the hangover")
                 XCTAssertTrue(gated[(closeAt + ramp)...].allSatisfy { $0 == 0 }, "\(tag): gate must close right after the hangover")
             }
@@ -80,13 +80,13 @@ final class NoiseGateAndRegressionTests: XCTestCase {
             let n = preset.chunkSamplesIn
             func run(_ db: Double) -> [[Float]] {
                 setGate(e, ms: preset.latencyMs, db: db, hangoverMs: 0)
-                return stride(from: 0, to: pcm.count - n + 1, by: n).map { e.step(Array(pcm[$0..<($0 + n)])).0 }
+                return stride(from: 0, to: pcm.count - n + 1, by: n).map { e.step(Array(pcm[$0 ..< ($0 + n)])).0 }
             }
             let open = run(-200)
             let gated = run(-50)
             let lag = preset.outputLagChunks
             let firstBurst = burstStart / n, lastBurst = burstEnd / n - 1
-            for k in (firstBurst + 1)...lastBurst {
+            for k in (firstBurst + 1) ... lastBurst {
                 XCTAssertEqual(gated[k + lag], open[k + lag], "\(preset.latencyMs) ms: burst chunk \(k) muted/altered")
             }
             XCTAssertGreaterThan(AudioMetrics.rms(open[lastBurst + lag][...]), 1e-3)
@@ -100,10 +100,10 @@ final class NoiseGateAndRegressionTests: XCTestCase {
     private func v6Call(_ v6: MVCV6Vits48MLX, F: Int, L: Int, xfMs: Double) -> MLXArray {
         let n = F + L
         let y = v6.step(
-            phChunk: (0..<(n * MVCConstants.contentDim)).map { Float(($0 % 97) - 48) * 0.002 },
+            phChunk: (0 ..< (n * MVCConstants.contentDim)).map { Float(($0 % 97) - 48) * 0.002 },
             f0Chunk: [Float](repeating: 220, count: n),
             uvChunk: [Float](repeating: 1, count: n),
-            lookaheadFrames: L, crossfadeMs: xfMs
+            lookaheadFrames: L, crossfadeMs: xfMs,
         )
         eval(y)
         return y
@@ -114,7 +114,7 @@ final class NoiseGateAndRegressionTests: XCTestCase {
     func testStepKeyIncludesOutputGeometry() throws {
         for crop in [true, false] {
             let v6 = try MVCV6Vits48MLX(safetensorsURL: urls.v6, voiceName: "v", cropStages: crop)
-            for _ in 0..<40 { _ = v6Call(v6, F: 2, L: 6, xfMs: 5) }
+            for _ in 0 ..< 40 { _ = v6Call(v6, F: 2, L: 6, xfMs: 5) }
             XCTAssertEqual(v6Call(v6, F: 2, L: 6, xfMs: 5).dim(1), 960)
             XCTAssertEqual(v6Call(v6, F: 1, L: 7, xfMs: 15).dim(1), 480, "cropStages=\(crop)")
             XCTAssertEqual(v6Call(v6, F: 4, L: 4, xfMs: 5).dim(1), 1920, "cropStages=\(crop)")
@@ -125,7 +125,7 @@ final class NoiseGateAndRegressionTests: XCTestCase {
     /// A crossfade longer than one fresh chunk used to crash (broadcast (1,480) vs (1,720)).
     func testCrossfadeLongerThanFreshChunkIsClamped() throws {
         let v6 = try MVCV6Vits48MLX(safetensorsURL: urls.v6, voiceName: "v")
-        for i in 0..<70 {
+        for i in 0 ..< 70 {
             let y = v6Call(v6, F: 1, L: 7, xfMs: 15)
             XCTAssertEqual(y.dim(1), 480, "step \(i)")
             XCTAssertTrue(y.asArray(Float.self).allSatisfy(\.isFinite))
@@ -155,7 +155,7 @@ final class NoiseGateAndRegressionTests: XCTestCase {
             var st = rmvpe.initState()
             var out: [Float] = []
             for t in stride(from: 0, to: mel.dim(1), by: 2) {
-                let (hz, _, _) = rmvpe.stepFromMel(mel[0..., t..<min(mel.dim(1), t + 2), 0...], state: &st, lookaheadMs: ms)
+                let (hz, _, _) = rmvpe.stepFromMel(mel[0..., t ..< min(mel.dim(1), t + 2), 0...], state: &st, lookaheadMs: ms)
                 out += hz.asArray(Float.self)
             }
             return out + rmvpe.flush(state: &st, lookaheadMs: ms).0.asArray(Float.self)

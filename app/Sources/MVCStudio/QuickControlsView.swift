@@ -33,7 +33,7 @@ struct QuickControlsView: View {
                 sliderColumn(
                     "Pitch Shift",
                     value: String(format: "%+.1f st", vm.pitchSemitones),
-                    control: .pitch
+                    control: .pitch,
                 ) {
                     Slider(value: $vm.pitchSemitones, in: LiveDefaults.pitchRange, step: LiveDefaults.pitchStep) { editing in
                         if !editing { vm.applyConfig() }
@@ -43,7 +43,7 @@ struct QuickControlsView: View {
                 sliderColumn(
                     "Noise Gate",
                     value: "\(Int(vm.noiseGateDb)) dB",
-                    control: .noiseGate
+                    control: .noiseGate,
                 ) {
                     Slider(value: $vm.noiseGateDb, in: LiveDefaults.noiseGateRange, step: 1) { editing in
                         if !editing { vm.applyConfig() }
@@ -54,14 +54,14 @@ struct QuickControlsView: View {
                     "モニター音量",
                     value: String(format: "%.0f%%", audio.monitorGain * 100),
                     control: .monitorGain,
-                    enabled: vm.monitorEnabled
+                    enabled: vm.monitorEnabled,
                 ) {
                     Slider(
                         value: Binding(
                             get: { Double(audio.monitorGain) },
-                            set: { audio.monitorGain = Float($0) }
+                            set: { audio.monitorGain = Float($0) },
                         ),
-                        in: LiveDefaults.monitorGainRange
+                        in: LiveDefaults.monitorGainRange,
                     )
                 }
             }
@@ -109,12 +109,12 @@ struct QuickControlsView: View {
         }
     }
 
-    private func sliderColumn<S: View>(
+    private func sliderColumn(
         _ title: String,
         value: String,
         control: LiveControl,
         enabled: Bool = true,
-        @ViewBuilder slider: () -> S
+        @ViewBuilder slider: () -> some View,
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {

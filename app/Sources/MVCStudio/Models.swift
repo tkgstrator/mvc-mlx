@@ -38,7 +38,7 @@ public struct VoiceModelProfile: Codable, Identifiable, Equatable, Sendable {
         defaultPitchSemitones: Double = 0.0,
         archBadge: String = "v6 48k",
         fileSizeMB: Double? = nil,
-        baseModelFilename: String? = nil
+        baseModelFilename: String? = nil,
     ) {
         self.id = id
         self.serverKey = serverKey
@@ -84,14 +84,15 @@ public final class VoiceProfileStore {
                 ?? URL(fileURLWithPath: NSTemporaryDirectory())
             self.baseDirectory = appSupport.appendingPathComponent("MVCStudio", isDirectory: true)
         }
-        self.iconsDirectory = self.baseDirectory.appendingPathComponent("icons", isDirectory: true)
-        self.profilesFile = self.baseDirectory.appendingPathComponent("profiles.json")
-        try? FileManager.default.createDirectory(at: self.iconsDirectory, withIntermediateDirectories: true)
+        iconsDirectory = self.baseDirectory.appendingPathComponent("icons", isDirectory: true)
+        profilesFile = self.baseDirectory.appendingPathComponent("profiles.json")
+        try? FileManager.default.createDirectory(at: iconsDirectory, withIntermediateDirectories: true)
     }
 
     public func loadProfiles() -> [VoiceModelProfile] {
         guard let data = try? Data(contentsOf: profilesFile),
-              let decoded = try? JSONDecoder().decode([VoiceModelProfile].self, from: data) else {
+              let decoded = try? JSONDecoder().decode([VoiceModelProfile].self, from: data)
+        else {
             return []
         }
         return decoded
@@ -107,7 +108,7 @@ public final class VoiceProfileStore {
     }
 
     public func iconURL(for icon: VoiceIconKind) -> URL? {
-        guard case .image(let filename) = icon else { return nil }
+        guard case let .image(filename) = icon else { return nil }
         let url = iconsDirectory.appendingPathComponent(filename)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
@@ -128,7 +129,7 @@ public final class VoiceProfileStore {
             isPlanar: false,
             colorSpaceName: .deviceRGB,
             bytesPerRow: 0,
-            bitsPerPixel: 0
+            bitsPerPixel: 0,
         )
         guard let rep, let ctx = NSGraphicsContext(bitmapImageRep: rep) else {
             throw NSError(domain: "MVCStudio", code: 21, userInfo: [NSLocalizedDescriptionKey: "Failed to create icon bitmap"])
@@ -141,7 +142,7 @@ public final class VoiceProfileStore {
             x: (srcSize.width - side) * 0.5,
             y: (srcSize.height - side) * 0.5,
             width: side,
-            height: side
+            height: side,
         )
         image.draw(in: NSRect(origin: .zero, size: targetSize), from: srcRect, operation: .copy, fraction: 1.0)
         NSGraphicsContext.restoreGraphicsState()
@@ -157,7 +158,7 @@ public final class VoiceProfileStore {
     }
 
     public func deleteIconIfCustom(_ icon: VoiceIconKind) {
-        if case .image(let filename) = icon {
+        if case let .image(filename) = icon {
             try? FileManager.default.removeItem(at: iconsDirectory.appendingPathComponent(filename))
         }
     }
@@ -168,15 +169,14 @@ public final class VoiceProfileStore {
         let sizeMB = bytes / (1024.0 * 1024.0)
         let stem = url.deletingPathExtension().lastPathComponent
         let lower = stem.lowercased()
-        let arch: String
-        if lower.contains("v6") || lower.contains("vits") {
-            arch = "v6 48k"
+        let arch = if lower.contains("v6") || lower.contains("vits") {
+            "v6 48k"
         } else if lower.contains("nsfhifi") || lower.contains("large48") {
-            arch = "v5 48k"
+            "v5 48k"
         } else if lower.contains("oq4e") {
-            arch = "oQ4e"
+            "oQ4e"
         } else {
-            arch = "48k/24k"
+            "48k/24k"
         }
         let cleaned = stem
             .replacingOccurrences(of: "mvc_v6_", with: "")

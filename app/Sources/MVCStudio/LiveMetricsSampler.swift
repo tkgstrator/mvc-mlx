@@ -22,7 +22,7 @@ final class LiveMetricsSampler: ObservableObject {
 
     init(
         publishInterval: TimeInterval = 0.4,
-        clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+        clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
     ) {
         self.publishInterval = publishInterval
         self.clock = clock
