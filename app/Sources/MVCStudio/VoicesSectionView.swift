@@ -27,7 +27,7 @@ struct VoicesSectionView: View {
         }
     }
 
-    private func group<T: View>(_ title: String, count: Int, profiles: [VoiceModelProfile], @ViewBuilder trailing: () -> T) -> some View {
+    private func group(_ title: String, count: Int, profiles: [VoiceModelProfile], @ViewBuilder trailing: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(title) · \(count)")
                 .font(.system(size: 10.5, weight: .medium, design: .monospaced))
@@ -52,7 +52,7 @@ struct VoicesSectionView: View {
             VoiceAvatarView(
                 icon: profile.icon,
                 iconURL: vm.profileStore.iconURL(for: profile.icon),
-                size: 36
+                size: 36,
             )
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
@@ -99,7 +99,7 @@ struct VoicesSectionView: View {
         .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
-                .stroke(isSelected ? ShadcnTheme.foreground(scheme) : ShadcnTheme.border(scheme), lineWidth: isSelected ? 1.25 : 1)
+                .stroke(isSelected ? ShadcnTheme.foreground(scheme) : ShadcnTheme.border(scheme), lineWidth: isSelected ? 1.25 : 1),
         )
         .contentShape(Rectangle())
         .onTapGesture { vm.activateProfile(profile) }
@@ -121,7 +121,7 @@ struct VoicesSectionView: View {
             .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
-                    .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3])),
             )
         }
         .buttonStyle(.plain)

@@ -18,14 +18,14 @@ final class MVCInferenceParityTests: XCTestCase {
     func testOnlinePitchTrackerCausal() {
         let tr1 = OnlinePitchTracker(policy: "P2", targetHz: 285.0, pitchOffsetSemitones: 0.0)
         let tr2 = OnlinePitchTracker(policy: "P2", targetHz: 285.0, pitchOffsetSemitones: 0.0)
-        let hzA = (0..<60).map { Float(120 + ($0 % 15)) }
+        let hzA = (0 ..< 60).map { Float(120 + ($0 % 15)) }
         let uvA = [Float](repeating: 1.0, count: 60)
         let cfA = [Float](repeating: 0.9, count: 60)
         var hzB = hzA
-        for i in 40..<60 { hzB[i] = 280.0 }
+        for i in 40 ..< 60 { hzB[i] = 280.0 }
         let outA = tr1.step(hz: hzA, uv: uvA, conf: cfA)
         let outB = tr2.step(hz: hzB, uv: uvA, conf: cfA)
-        XCTAssertEqual(Array(outA[0..<40]), Array(outB[0..<40]))
+        XCTAssertEqual(Array(outA[0 ..< 40]), Array(outB[0 ..< 40]))
     }
 
     /// 100% self-contained Pure Swift MLX end-to-end test (zero external weights; runs on CI).
@@ -52,27 +52,27 @@ final class MVCInferenceParityTests: XCTestCase {
             voiceURLs: ["base": baseURL],
             defaultVoice: "base",
             baseVoiceURL: baseURL,
-            warmup: false
+            warmup: false,
         )
         XCTAssertTrue(engine.snapshot().isLoaded)
 
-        let pcm16k = (0..<16000).map { Float(sin(2.0 * Double.pi * 220.0 * Double($0) / 16000.0)) * 0.25 }
+        let pcm16k = (0 ..< 16000).map { Float(sin(2.0 * Double.pi * 220.0 * Double($0) / 16000.0)) * 0.25 }
         let (offOut, _) = engine.convertUtterance(pcm16k, mode: .offline)
         XCTAssertEqual(offOut.count, 48000)
-        XCTAssertTrue(offOut.allSatisfy { $0.isFinite })
+        XCTAssertTrue(offOut.allSatisfy(\.isFinite))
 
         engine.reset()
-        for c in 0..<5 {
-            let slice = Array(pcm16k[(c * 320)..<((c + 1) * 320)])
+        for c in 0 ..< 5 {
+            let slice = Array(pcm16k[(c * 320) ..< ((c + 1) * 320)])
             let (chunkOut, _) = engine.step(slice, padInitial: true)
             XCTAssertEqual(chunkOut.count, 960)
-            XCTAssertTrue(chunkOut.allSatisfy { $0.isFinite })
+            XCTAssertTrue(chunkOut.allSatisfy(\.isFinite))
         }
 
         // 2. Multi-format training dataset (.wav + .flac + .m4a)
         let dataDir = tmpDir.appendingPathComponent("clips")
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
-        let target48k = (0..<48000).map { i -> Float in
+        let target48k = (0 ..< 48000).map { i -> Float in
             let t = Double(i) / 48000.0
             return Float(0.30 * sin(2.0 * Double.pi * 260.0 * t) + 0.12 * sin(2.0 * Double.pi * 520.0 * t))
         }
@@ -102,7 +102,7 @@ final class MVCInferenceParityTests: XCTestCase {
             rmvpeURL: rmvpeURL,
             outputDirectory: outDir,
             voiceName: "ci_voice",
-            config: cfg
+            config: cfg,
         ) { prog in
             if prog.phase == .training { sawTrainingPhase = true }
         }
@@ -137,7 +137,7 @@ final class MVCInferenceParityTests: XCTestCase {
         try engine.switchVoice(name: "ci_voice")
         let (loraOut, _) = engine.convertUtterance(Array(pcm16k.prefix(8000)), mode: .offline)
         XCTAssertEqual(loraOut.count, 24000)
-        XCTAssertTrue(loraOut.allSatisfy { $0.isFinite })
+        XCTAssertTrue(loraOut.allSatisfy(\.isFinite))
     }
 
     private func writeAudioViaAVAudioFile(_ samples: [Float], sampleRate: Int, formatID: AudioFormatID, to url: URL) throws {
@@ -249,7 +249,7 @@ final class MVCInferenceParityTests: XCTestCase {
             "front.proj_w": MLXArray.zeros([192, 384], dtype: .float32),
             "front.proj_b": MLXArray.zeros([384], dtype: .float32),
         ]
-        for l in 0..<6 {
+        for l in 0 ..< 6 {
             let p = "front.l\(l)."
             t[p + "qkv_w"] = MLXArray.zeros([192, 576], dtype: .float32)
             t[p + "qkv_b"] = MLXArray.zeros([576], dtype: .float32)
@@ -266,13 +266,13 @@ final class MVCInferenceParityTests: XCTestCase {
             t[p + "ln2_g"] = MLXArray.ones([192], dtype: .float32)
             t[p + "ln2_b"] = MLXArray.zeros([192], dtype: .float32)
         }
-        for fi in 0..<4 {
+        for fi in 0 ..< 4 {
             let p = "flow.f\(fi)."
             t[p + "pre_w"] = MLXArray.zeros([96, 192], dtype: .float32)
             t[p + "pre_b"] = MLXArray.zeros([192], dtype: .float32)
             t[p + "post_w"] = MLXArray.zeros([192, 96], dtype: .float32)
             t[p + "post_b"] = MLXArray.zeros([96], dtype: .float32)
-            for li in 0..<3 {
+            for li in 0 ..< 3 {
                 t[p + "in_w.\(li)"] = MLXArray.zeros([960, 384], dtype: .float32)
                 t[p + "in_b.\(li)"] = MLXArray.zeros([384], dtype: .float32)
                 let rsOut = (li == 2) ? 192 : 384
@@ -300,7 +300,7 @@ final class MVCInferenceParityTests: XCTestCase {
                 : MLXArray.full([st.ch], values: MLXArray(Float(0.05)), dtype: .float16)
             t["dec.s\(si).nz_b"] = MLXArray.zeros([st.ch], dtype: .float16)
             if st.mode == 1 {
-                for di in 0..<3 {
+                for di in 0 ..< 3 {
                     t["dec.s\(si).mrf.d\(di).c1_w"] = MLXArray.zeros([3 * st.ch, 11, st.ch], dtype: .float16)
                     t["dec.s\(si).mrf.d\(di).c1_b"] = MLXArray.zeros([3 * st.ch], dtype: .float16)
                     t["dec.s\(si).mrf.d\(di).c2_w"] = MLXArray.zeros([3 * st.ch, 11, st.ch], dtype: .float16)
@@ -308,7 +308,7 @@ final class MVCInferenceParityTests: XCTestCase {
                 }
             } else {
                 for (bi, k) in [3, 7, 11].enumerated() {
-                    for di in 0..<3 {
+                    for di in 0 ..< 3 {
                         let wArr = (st.mode == 2)
                             ? MLXArray.zeros([k * st.ch, st.ch], dtype: .float16)
                             : MLXArray.zeros([st.ch, k, st.ch], dtype: .float16)
@@ -331,18 +331,19 @@ final class MVCInferenceParityTests: XCTestCase {
         guard FileManager.default.fileExists(atPath: goldenURL.path),
               FileManager.default.fileExists(atPath: contentURL.path),
               FileManager.default.fileExists(atPath: rmvpeURL.path),
-              FileManager.default.fileExists(atPath: v6URL.path) else {
+              FileManager.default.fileExists(atPath: v6URL.path)
+        else {
             throw XCTSkip("Local safetensors golden fixtures not present in /tmp/mvc-swift-weights")
         }
 
         let g = try MLX.loadArrays(url: goldenURL)
-        let w16 = g["w16"]!
-        let refMel = g["mel"]!.asType(.float32).asArray(Float.self)
-        let refHz = g["hz"]!.asType(.float32).asArray(Float.self)
-        let refUV = g["uv"]!.asType(.float32).asArray(Float.self)
-        let refPh = g["ph"]!.asType(.float32).asArray(Float.self)
-        let refYOff = g["y_off"]!.asType(.float32).asArray(Float.self)
-        let refYStream = g["y_stream"]!.asType(.float32).asArray(Float.self)
+        let w16 = try XCTUnwrap(g["w16"])
+        let refMel = try XCTUnwrap(g["mel"]?.asType(.float32).asArray(Float.self))
+        let refHz = try XCTUnwrap(g["hz"]?.asType(.float32).asArray(Float.self))
+        let refUV = try XCTUnwrap(g["uv"]?.asType(.float32).asArray(Float.self))
+        let refPh = try XCTUnwrap(g["ph"]?.asType(.float32).asArray(Float.self))
+        let refYOff = try XCTUnwrap(g["y_off"]?.asType(.float32).asArray(Float.self))
+        let refYStream = try XCTUnwrap(g["y_stream"]?.asType(.float32).asArray(Float.self))
 
         // 1. CausalLogMel parity
         let melMod = CausalLogMelMLX()
@@ -390,9 +391,9 @@ final class MVCInferenceParityTests: XCTestCase {
         var streamOut: [Float] = []
         let dim = MVCConstants.contentDim
         for pos in stride(from: 0, to: 20, by: 2) {
-            let phSlice = Array(refPh[(pos * dim)..<((pos + 8) * dim)])
-            let f0Slice = Array(refHz[pos..<(pos + 8)])
-            let uvSlice = Array(refUV[pos..<(pos + 8)])
+            let phSlice = Array(refPh[(pos * dim) ..< ((pos + 8) * dim)])
+            let f0Slice = Array(refHz[pos ..< (pos + 8)])
+            let uvSlice = Array(refUV[pos ..< (pos + 8)])
             let yChunk = v6Mod.step(phChunk: phSlice, f0Chunk: f0Slice, uvChunk: uvSlice, lookaheadFrames: 6)
             eval(yChunk)
             streamOut.append(contentsOf: yChunk.asType(.float32).asArray(Float.self))
@@ -408,7 +409,7 @@ final class MVCInferenceParityTests: XCTestCase {
             rmvpeURL: rmvpeURL,
             voiceURLs: ["pureon": v6URL],
             defaultVoice: "pureon",
-            warmup: true
+            warmup: true,
         )
         let w16Arr = w16.asType(.float32).asArray(Float.self)
         let (offAudio, offMs) = engine.convertUtterance(w16Arr, mode: .offline)
@@ -420,7 +421,7 @@ final class MVCInferenceParityTests: XCTestCase {
         let w2s = w16Arr + w16Arr
         var chunkTimes: [Double] = []
         for pos in stride(from: 0, to: w2s.count - 320, by: 320) {
-            let (out, dt) = engine.step(Array(w2s[pos..<(pos + 320)]), padInitial: true)
+            let (out, dt) = engine.step(Array(w2s[pos ..< (pos + 320)]), padInitial: true)
             XCTAssertEqual(out.count, 960)
             chunkTimes.append(dt)
         }
@@ -438,7 +439,8 @@ final class MVCInferenceParityTests: XCTestCase {
         guard FileManager.default.fileExists(atPath: goldenURL.path),
               FileManager.default.fileExists(atPath: contentURL.path),
               FileManager.default.fileExists(atPath: rmvpeURL.path),
-              FileManager.default.fileExists(atPath: baseURL.path) else {
+              FileManager.default.fileExists(atPath: baseURL.path)
+        else {
             throw XCTSkip("Local safetensors fixtures not present in /tmp/mvc-swift-weights")
         }
 
@@ -448,7 +450,7 @@ final class MVCInferenceParityTests: XCTestCase {
 
         // Write a real 1.0s 48kHz target WAV from golden_ref y_off (scaled gently so target != base)
         let g = try MLX.loadArrays(url: goldenURL)
-        let refY = g["y_off"]!.asType(.float32).asArray(Float.self).map { max(-0.95, min(0.95, $0 * 0.85)) }
+        let refY = try XCTUnwrap(g["y_off"]?.asType(.float32).asArray(Float.self).map { max(-0.95, min(0.95, $0 * 0.85)) })
         let wavURL = tmpDir.appendingPathComponent("clip_01.wav")
         try writeWavPcm16(refY, sampleRate: 48000, to: wavURL)
 
@@ -470,7 +472,7 @@ final class MVCInferenceParityTests: XCTestCase {
             rmvpeURL: rmvpeURL,
             outputDirectory: tmpDir,
             voiceName: "test_speaker",
-            config: cfg
+            config: cfg,
         ) { prog in
             if prog.phase == .training { lastStepMs = prog.avgStepMs }
         }
@@ -488,9 +490,9 @@ final class MVCInferenceParityTests: XCTestCase {
         let vMerged = try MVCV6Vits48MLX(safetensorsURL: mergedURL, voiceName: "merged")
         try vMerged.preloadVoice(name: "adapter", url: adapterURL, baseURL: baseURL)
 
-        let refPh = g["ph"]!.asType(.float32).asArray(Float.self)
-        let refHz = g["hz"]!.asType(.float32).asArray(Float.self)
-        let refUV = g["uv"]!.asType(.float32).asArray(Float.self)
+        let refPh = try XCTUnwrap(g["ph"]?.asType(.float32).asArray(Float.self))
+        let refHz = try XCTUnwrap(g["hz"]?.asType(.float32).asArray(Float.self))
+        let refUV = try XCTUnwrap(g["uv"]?.asType(.float32).asArray(Float.self))
         let y1 = vMerged.forward(ph: refPh, f0: refHz, uv: refUV)
         try vMerged.switchVoice(name: "adapter")
         let y2 = vMerged.forward(ph: refPh, f0: refHz, uv: refUV)
@@ -503,7 +505,7 @@ final class MVCInferenceParityTests: XCTestCase {
     private func writeWavPcm16(_ samples: [Float], sampleRate: Int, to url: URL) throws {
         let byteCount = samples.count * 2
         var data = Data(capacity: 44 + byteCount)
-        func le<T: FixedWidthInteger>(_ v: T) { var x = v.littleEndian; withUnsafeBytes(of: &x) { data.append(contentsOf: $0) } }
+        func le(_ v: some FixedWidthInteger) { var x = v.littleEndian; withUnsafeBytes(of: &x) { data.append(contentsOf: $0) } }
         data.append(contentsOf: "RIFF".utf8); le(UInt32(36 + byteCount))
         data.append(contentsOf: "WAVE".utf8); data.append(contentsOf: "fmt ".utf8)
         le(UInt32(16)); le(UInt16(1)); le(UInt16(1)); le(UInt32(sampleRate))
@@ -517,14 +519,14 @@ final class MVCInferenceParityTests: XCTestCase {
         let n = min(a.count, b.count)
         guard n > 0 else { return .infinity }
         var sum: Double = 0
-        for i in 0..<n { sum += abs(Double(a[i]) - Double(b[i])) }
+        for i in 0 ..< n { sum += abs(Double(a[i]) - Double(b[i])) }
         return Float(sum / Double(n))
     }
 
     private func cosine(_ a: [Float], _ b: [Float]) -> Float {
         let n = min(a.count, b.count)
         var dot: Double = 0, na: Double = 0, nb: Double = 0
-        for i in 0..<n {
+        for i in 0 ..< n {
             let x = Double(a[i]), y = Double(b[i])
             dot += x * y; na += x * x; nb += y * y
         }

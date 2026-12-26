@@ -36,7 +36,7 @@ struct AddEditModelSheet: View {
                     VoiceAvatarView(
                         icon: icon,
                         iconURL: vm.profileStore.iconURL(for: icon),
-                        size: 56
+                        size: 56,
                     )
                     Button("画像を選択…") { pickIconImage() }
                         .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
@@ -104,7 +104,7 @@ struct AddEditModelSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                                .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3])),
                         )
                         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                             handleDropCheckpoint(providers)
@@ -123,7 +123,7 @@ struct AddEditModelSheet: View {
                         Spacer()
                         Text("\(Int(targetHz)) Hz").font(.system(size: 11, design: .monospaced))
                     }
-                    Slider(value: $targetHz, in: 90...420, step: 5)
+                    Slider(value: $targetHz, in: 90 ... 420, step: 5)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -131,7 +131,7 @@ struct AddEditModelSheet: View {
                         Spacer()
                         Text(String(format: "%+.1f st", defaultPitch)).font(.system(size: 11, design: .monospaced))
                     }
-                    Slider(value: $defaultPitch, in: -12...12, step: 0.5)
+                    Slider(value: $defaultPitch, in: -12 ... 12, step: 0.5)
                 }
             }
 
@@ -224,7 +224,7 @@ struct AddEditModelSheet: View {
             archBadge: archBadge,
             fileSizeMB: fileSizeMB,
             // Relabelling / re-iconing a trained voice must not forget which base it was trained from.
-            baseModelFilename: checkpointPath == (existing?.checkpointPath ?? "") ? existing?.baseModelFilename : nil
+            baseModelFilename: checkpointPath == (existing?.checkpointPath ?? "") ? existing?.baseModelFilename : nil,
         )
         vm.saveProfile(profile, hotLoadIfReady: existing == nil)
         dismiss()
@@ -286,7 +286,7 @@ struct FileConvertView: View {
                     .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
-                            .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                            .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3])),
                     )
                     .contentShape(Rectangle())
                     .onTapGesture { if !vm.isConverting { vm.pickAudioFile() } }
@@ -326,7 +326,7 @@ struct FileConvertView: View {
                     }
                 }
 
-                if vm.isBatchMode, vm.batchTotalCount > 0, (vm.isConverting || vm.batchCompletedCount > 0) {
+                if vm.isBatchMode, vm.batchTotalCount > 0, vm.isConverting || vm.batchCompletedCount > 0 {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text(vm.batchCurrentFile.isEmpty ? vm.statusNote : vm.batchCurrentFile)
@@ -361,7 +361,7 @@ struct FileConvertView: View {
                                 VoiceAvatarView(
                                     icon: profile.icon,
                                     iconURL: vm.profileStore.iconURL(for: profile.icon),
-                                    size: 32
+                                    size: 32,
                                 )
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 5) {
@@ -383,7 +383,7 @@ struct FileConvertView: View {
                             .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
-                                    .stroke(isSelected ? ShadcnTheme.foreground(scheme) : ShadcnTheme.border(scheme), lineWidth: isSelected ? 1.25 : 1)
+                                    .stroke(isSelected ? ShadcnTheme.foreground(scheme) : ShadcnTheme.border(scheme), lineWidth: isSelected ? 1.25 : 1),
                             )
                             .contentShape(Rectangle())
                             .onTapGesture { if !vm.isConverting { vm.activateProfile(profile) } }
@@ -403,7 +403,7 @@ struct FileConvertView: View {
                             Text(String(format: "%+.1f st", vm.pitchSemitones))
                                 .font(.system(size: 11.5, design: .monospaced))
                         }
-                        Slider(value: $vm.pitchSemitones, in: -12...12, step: 0.5) { editing in
+                        Slider(value: $vm.pitchSemitones, in: -12 ... 12, step: 0.5) { editing in
                             if !editing { vm.applyConfig() }
                         }
                         .disabled(vm.isConverting)
@@ -484,8 +484,8 @@ struct LoRATrainSheet: View {
                     .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
                 HStack(spacing: 8) {
                     Text(vm.loraFolderURL == nil
-                         ? "フォルダを選択またはドロップ"
-                         : "\(vm.loraFolderURL!.lastPathComponent)  (\(vm.loraDiscoveredCount) クリップ)")
+                        ? "フォルダを選択またはドロップ"
+                        : "\(vm.loraFolderURL!.lastPathComponent)  (\(vm.loraDiscoveredCount) クリップ)")
                         .font(.system(size: 12, design: .monospaced))
                         .foregroundStyle(vm.loraFolderURL == nil ? ShadcnTheme.mutedForeground(scheme) : ShadcnTheme.foreground(scheme))
                         .lineLimit(1)
@@ -497,7 +497,7 @@ struct LoRATrainSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                                .stroke(ShadcnTheme.border(scheme), style: StrokeStyle(lineWidth: 1, dash: [4, 3])),
                         )
                         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
                             guard let item = providers.first else { return false }
@@ -519,7 +519,7 @@ struct LoRATrainSheet: View {
                     VoiceAvatarView(
                         icon: vm.loraIcon,
                         iconURL: vm.profileStore.iconURL(for: vm.loraIcon),
-                        size: 52
+                        size: 52,
                     )
                     Button("画像を選択…") { pickLoRAIconImage() }
                         .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))

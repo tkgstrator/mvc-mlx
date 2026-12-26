@@ -3,9 +3,9 @@ import AVFoundation
 import CoreAudio
 import Darwin
 import MVCInference
+@testable import MVCStudio
 import SwiftUI
 import XCTest
-@testable import MVCStudio
 
 final class MVCStudioTests: XCTestCase {
     func testWavEncodingHeaderAndLength() {
@@ -13,11 +13,11 @@ final class MVCStudioTests: XCTestCase {
         let wav = LiveAudioEngine.encodeWavPcm16(samples, sampleRate: 16000)
         XCTAssertEqual(wav.count, 44 + 160 * 2)
         XCTAssertEqual(String(data: wav.prefix(4), encoding: .ascii), "RIFF")
-        XCTAssertEqual(String(data: wav.subdata(in: 8..<12), encoding: .ascii), "WAVE")
+        XCTAssertEqual(String(data: wav.subdata(in: 8 ..< 12), encoding: .ascii), "WAVE")
     }
 
     func testResampleLinearLengthAndIdentity() {
-        let src = (0..<480).map { sin(Float($0) * 0.05) }
+        let src = (0 ..< 480).map { sin(Float($0) * 0.05) }
         let id = LiveAudioEngine.resampleLinear(src, from: 48000, to: 48000)
         XCTAssertEqual(id.count, 480)
         let down = LiveAudioEngine.resampleLinear(src, from: 48000, to: 16000)
@@ -25,13 +25,13 @@ final class MVCStudioTests: XCTestCase {
     }
 
     @MainActor
-    func testInputTapRunsOffMainActorWithoutIsolationTrap() {
-        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
+    func testInputTapRunsOffMainActorWithoutIsolationTrap() throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480))
         buffer.frameLength = 480
-        for ch in 0..<2 {
-            let ptr = buffer.floatChannelData![ch]
-            for i in 0..<480 { ptr[i] = 0.25 }
+        for ch in 0 ..< 2 {
+            let ptr = try XCTUnwrap(buffer.floatChannelData?[ch])
+            for i in 0 ..< 480 { ptr[i] = 0.25 }
         }
         let time = AVAudioTime(sampleTime: 0, atRate: 48_000)
 
@@ -73,7 +73,7 @@ final class MVCStudioTests: XCTestCase {
 
         // Create a temporary 64x64 PNG and import it as a custom voice icon
         let srcPng = tmp.appendingPathComponent("src.png")
-        let rep = NSBitmapImageRep(
+        let rep = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil,
             pixelsWide: 64,
             pixelsHigh: 64,
@@ -83,9 +83,9 @@ final class MVCStudioTests: XCTestCase {
             isPlanar: false,
             colorSpaceName: .deviceRGB,
             bytesPerRow: 0,
-            bitsPerPixel: 0
-        )!
-        let pngData = rep.representation(using: .png, properties: [:])!
+            bitsPerPixel: 0,
+        ))
+        let pngData = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         try pngData.write(to: srcPng)
 
         let iconFile = try store.importIconImage(from: srcPng)
@@ -97,7 +97,7 @@ final class MVCStudioTests: XCTestCase {
             targetHz: 260.0,
             defaultPitchSemitones: 1.5,
             archBadge: "v6 48k",
-            fileSizeMB: 55.2
+            fileSizeMB: 55.2,
         )
         store.saveProfiles([profile])
 
@@ -119,7 +119,7 @@ final class MVCStudioTests: XCTestCase {
 
     @MainActor
     func testRemoteManifestDecodingCachingAndInstalledDetection() throws {
-        let manifestJSON = """
+        let manifestJSON = try XCTUnwrap("""
         {
           "schema_version": 1,
           "updated_at": "2026-12-18T00:00:00Z",
@@ -154,7 +154,7 @@ final class MVCStudioTests: XCTestCase {
             }
           ]
         }
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
 
         let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("mvc-dl-test-\(UUID().uuidString)")
         let cacheURL = tmpDir.appendingPathComponent("models.cache.json")
@@ -167,7 +167,7 @@ final class MVCStudioTests: XCTestCase {
         XCTAssertEqual(mgr.items[1].id, "demo_extra")
         XCTAssertEqual(
             mgr.items[1].resolveURL()?.absoluteString,
-            "https://huggingface.co/org/repo/resolve/main/demo_extra.pt"
+            "https://huggingface.co/org/repo/resolve/main/demo_extra.pt",
         )
         XCTAssertEqual(mgr.missingRequiredCount, 1)
 
@@ -185,7 +185,7 @@ final class MVCStudioTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: tmp) }
 
         let sr = 48000
-        let samples = (0..<sr).map { Float(sin(2.0 * Double.pi * 440.0 * Double($0) / Double(sr))) * 0.30 }
+        let samples = (0 ..< sr).map { Float(sin(2.0 * Double.pi * 440.0 * Double($0) / Double(sr))) * 0.30 }
 
         // 1. Create real audio inputs covering ALL supported extensions (.wav 16/24-bit, .flac, .m4a, .aiff, .caf)
         var inputFiles: [(name: String, url: URL)] = []
@@ -195,8 +195,8 @@ final class MVCStudioTests: XCTestCase {
             inputFiles.append((fmt.rawValue, u))
         }
         // Also generate .aiff and .caf inputs via AVAudioFile
-        let pcmFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(sr), channels: 1, interleaved: false)!
-        let buf = AVAudioPCMBuffer(pcmFormat: pcmFmt, frameCapacity: AVAudioFrameCount(samples.count))!
+        let pcmFmt = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(sr), channels: 1, interleaved: false))
+        let buf = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: pcmFmt, frameCapacity: AVAudioFrameCount(samples.count)))
         buf.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { buf.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
 
@@ -260,7 +260,7 @@ final class MVCStudioTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: tmp) }
 
         let sr = 48000
-        let samples = (0..<(sr / 2)).map { Float(sin(2.0 * Double.pi * 330.0 * Double($0) / Double(sr))) * 0.28 }
+        let samples = (0 ..< (sr / 2)).map { Float(sin(2.0 * Double.pi * 330.0 * Double($0) / Double(sr))) * 0.28 }
         try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .wav16, to: subA.appendingPathComponent("clip1.wav"))
         try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .flac, to: subA.appendingPathComponent("clip2.flac"))
         try LiveAudioEngine.writeAudioFile(samples, sampleRate: sr, format: .m4a, to: subB.appendingPathComponent("clip3.m4a"))
@@ -348,7 +348,7 @@ final class MVCStudioTests: XCTestCase {
 
         // Isolated manifest cache: the built-in catalog is under test, not whatever this machine synced last.
         let vm = StudioViewModel(downloader: ModelDownloadManager(
-            weightsDirectory: tmpDir, manifestCacheURL: tmpDir.appendingPathComponent("models.cache.json")
+            weightsDirectory: tmpDir, manifestCacheURL: tmpDir.appendingPathComponent("models.cache.json"),
         ))
         vm.isEngineLoaded = false
         vm.didSkipInitialSetup = false
@@ -403,7 +403,7 @@ final class MVCStudioTests: XCTestCase {
                 contentURL: baseDir.appendingPathComponent("content_student_v3.safetensors"),
                 rmvpeURL: baseDir.appendingPathComponent("rmvpe_student.safetensors"),
                 voiceURLs: ["base_48k": baseDir.appendingPathComponent("mvc_v6_base_48k.safetensors")],
-                warmup: true
+                warmup: true,
             )
             XCTAssertTrue(eng.snapshot().isLoaded)
         }
@@ -437,7 +437,7 @@ final class MVCStudioTests: XCTestCase {
                 defaultPitchSemitones: 0.0,
                 archBadge: "LoRA r16",
                 fileSizeMB: 77.0,
-                baseModelFilename: "mvc_v6_base_48k.safetensors"
+                baseModelFilename: "mvc_v6_base_48k.safetensors",
             ),
             VoiceModelProfile(
                 serverKey: "clear_voice",
@@ -447,7 +447,7 @@ final class MVCStudioTests: XCTestCase {
                 targetHz: 235.0,
                 defaultPitchSemitones: -1.5,
                 archBadge: "v6 48k LoRA",
-                fileSizeMB: 77.0
+                fileSizeMB: 77.0,
             ),
             VoiceModelProfile(
                 serverKey: "base_48k",
@@ -457,7 +457,7 @@ final class MVCStudioTests: XCTestCase {
                 targetHz: 210.0,
                 defaultPitchSemitones: 0.0,
                 archBadge: "v6 48k Base",
-                fileSizeMB: 77.0
+                fileSizeMB: 77.0,
             ),
         ]
         vm.activeVoiceKey = "narrator_lora"
@@ -483,10 +483,10 @@ final class MVCStudioTests: XCTestCase {
             loss: 0.4120,
             avgStepMs: 580.0,
             etaSeconds: 93.0,
-            message: "Step 240/400 · loss=0.4120 · 580 ms/step"
+            message: "Step 240/400 · loss=0.4120 · 580 ms/step",
         )
 
-        func renderPNG<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, to url: URL, afterAppear: (() -> Void)? = nil) throws {
+        func renderPNG(_ view: some View, size: CGSize, scheme: ColorScheme, to url: URL, afterAppear: (() -> Void)? = nil) throws {
             let framed = view
                 .frame(width: size.width, height: size.height)
                 .environment(\.colorScheme, scheme)
@@ -499,7 +499,7 @@ final class MVCStudioTests: XCTestCase {
                 contentRect: NSRect(origin: .zero, size: size),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered,
-                defer: false
+                defer: false,
             )
             win.appearance = NSAppearance(named: appearanceName)
             win.title = "MVC-MLX"
@@ -524,7 +524,7 @@ final class MVCStudioTests: XCTestCase {
                 isPlanar: false,
                 colorSpaceName: .deviceRGB,
                 bytesPerRow: 0,
-                bitsPerPixel: 0
+                bitsPerPixel: 0,
             ) else {
                 XCTFail("Failed to allocate NSBitmapImageRep")
                 return
@@ -547,7 +547,7 @@ final class MVCStudioTests: XCTestCase {
             wavData: Data(),
             computeMs: 176.0,
             rtf: 1.0 / 18.8,
-            sampleRate: 48000
+            sampleRate: 48000,
         )
 
         let restoreLive = {

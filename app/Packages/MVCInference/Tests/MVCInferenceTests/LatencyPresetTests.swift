@@ -32,7 +32,7 @@ final class LatencyPresetTests: XCTestCase {
         var outs: [[Float]] = []
         var pos = 0
         while pos + chunk <= pcm.count {
-            outs.append(engine.step(Array(pcm[pos..<(pos + chunk)]), padInitial: true).0)
+            outs.append(engine.step(Array(pcm[pos ..< (pos + chunk)]), padInitial: true).0)
             pos += chunk
         }
         return outs
@@ -98,7 +98,7 @@ final class LatencyPresetTests: XCTestCase {
 
     /// Stream output must be sample-aligned with offline, and its distance to offline must hold or improve as
     /// the generator lookahead grows (100 -> 120 -> 200 -> 300 all use the offline 40 ms content head).
-    func testStreamOfflineConsistencyHoldsAsLookaheadGrows() {
+    func testStreamOfflineConsistencyHoldsAsLookaheadGrows() throws {
         let pcm = SyntheticFixtures.speechLike(seconds: 3.0)
         configure(120)
         let offline = engine.convertUtterance(pcm, mode: .offline).0
@@ -108,17 +108,17 @@ final class LatencyPresetTests: XCTestCase {
             configure(ms)
             let stream = engine.convertUtterance(pcm, mode: .stream).0
             XCTAssertEqual(stream.count, offline.count)
-            let aligned = AudioMetrics.mae(Array(stream[lo..<hi]), Array(offline[lo..<hi]))
-            let early = AudioMetrics.mae(Array(stream[(lo + 480)..<hi]), Array(offline[lo..<(hi - 480)]))
-            let late = AudioMetrics.mae(Array(stream[lo..<(hi - 480)]), Array(offline[(lo + 480)..<hi]))
+            let aligned = AudioMetrics.mae(Array(stream[lo ..< hi]), Array(offline[lo ..< hi]))
+            let early = AudioMetrics.mae(Array(stream[(lo + 480) ..< hi]), Array(offline[lo ..< (hi - 480)]))
+            let late = AudioMetrics.mae(Array(stream[lo ..< (hi - 480)]), Array(offline[(lo + 480) ..< hi]))
             XCTAssertLessThan(aligned, 0.5 * min(early, late), "\(ms) ms stream must be frame-aligned with offline")
             dists[ms] = AudioMetrics.multiResLogSTFTDistance(stream, offline, lo: lo, hi: hi)
-            print(String(format: "  [synthetic] %d ms stream-vs-offline: mae=%.3e (±1 frame %.3e/%.3e) logSTFT=%.3f dB",
-                         ms, aligned, early, late, dists[ms]!))
+            try print(String(format: "  [synthetic] %d ms stream-vs-offline: mae=%.3e (±1 frame %.3e/%.3e) logSTFT=%.3f dB",
+                             ms, aligned, early, late, XCTUnwrap(dists[ms])))
         }
         let order = [100, 120, 200, 300]
         for (a, b) in zip(order, order.dropFirst()) {
-            XCTAssertLessThanOrEqual(dists[b]!, dists[a]! * 1.02 + 1e-6, "\(b) ms must not be farther from offline than \(a) ms")
+            XCTAssertLessThanOrEqual(try XCTUnwrap(dists[b]), try XCTUnwrap(dists[a]) * 1.02 + 1e-6, "\(b) ms must not be farther from offline than \(a) ms")
         }
     }
 
@@ -136,7 +136,7 @@ final class LatencyPresetTests: XCTestCase {
         let mel = CausalLogMelMLX().forward(MLXArray(pcm, [1, pcm.count]))
         let d = AudioMetrics.mae(
             content.forwardFromMel(mel, lookaheadMs: 20).asType(.float32).asArray(Float.self),
-            content.forwardFromMel(mel, lookaheadMs: 40).asType(.float32).asArray(Float.self)
+            content.forwardFromMel(mel, lookaheadMs: 40).asType(.float32).asArray(Float.self),
         )
         XCTAssertGreaterThan(d, 1e-3)
     }
@@ -151,11 +151,11 @@ final class LatencyPresetTests: XCTestCase {
         var pos = 0
         while pos + 320 <= pcm.count {
             let before = engine.snapshot().totalChunks
-            let stale = engine.step(Array(pcm[pos..<min(pcm.count, pos + 640)]), padInitial: true, expectedChunkSamples: 640)
+            let stale = engine.step(Array(pcm[pos ..< min(pcm.count, pos + 640)]), padInitial: true, expectedChunkSamples: 640)
             XCTAssertTrue(stale.0.isEmpty)
             XCTAssertEqual(stale.1, 0)
             XCTAssertEqual(engine.snapshot().totalChunks, before, "stale chunk must not count")
-            got.append(engine.step(Array(pcm[pos..<(pos + 320)]), padInitial: true, expectedChunkSamples: 320).0)
+            got.append(engine.step(Array(pcm[pos ..< (pos + 320)]), padInitial: true, expectedChunkSamples: 320).0)
             pos += 320
         }
         XCTAssertEqual(got, ref, "interleaved stale chunks must not perturb the stream")

@@ -1,6 +1,6 @@
 import MVCInference
-import XCTest
 @testable import MVCStudio
+import XCTest
 
 final class LiveControlsTests: XCTestCase {
     // MARK: LiveMetricsSampler
@@ -35,7 +35,7 @@ final class LiveControlsTests: XCTestCase {
         let sampler = LiveMetricsSampler(publishInterval: 0.5, clock: { now })
         var publishes = 0
         let sub = sampler.objectWillChange.sink { publishes += 1 }
-        for _ in 0..<500 {        // 10 s of 20 ms chunks
+        for _ in 0 ..< 500 { // 10 s of 20 ms chunks
             now += 0.02
             sampler.record(computeMs: 12, chunkMs: 20)
         }
@@ -63,24 +63,24 @@ final class LiveControlsTests: XCTestCase {
 
     func testLevelRingOrderAndWrap() {
         var ring = LevelRing(capacity: 4)
-        for v in 1...6 { ring.push(Float(v)) }
-        XCTAssertEqual((0..<4).map { ring.value(at: $0) }, [3, 4, 5, 6])
+        for v in 1 ... 6 { ring.push(Float(v)) }
+        XCTAssertEqual((0 ..< 4).map { ring.value(at: $0) }, [3, 4, 5, 6])
         ring.clear()
-        XCTAssertEqual((0..<4).map { ring.value(at: $0) }, [0, 0, 0, 0])
+        XCTAssertEqual((0 ..< 4).map { ring.value(at: $0) }, [0, 0, 0, 0])
     }
 
     func testEnvelopeLogScalingAndAttackRelease() {
         XCTAssertEqual(LevelEnvelope.normalized(peak: 0), 0, accuracy: 1e-6)
-        XCTAssertEqual(LevelEnvelope.normalized(peak: 1.0), 1, accuracy: 1e-6)         // clamps above ceiling
-        let speech = LevelEnvelope.normalized(peak: 0.1)                                // −20 dBFS
+        XCTAssertEqual(LevelEnvelope.normalized(peak: 1.0), 1, accuracy: 1e-6) // clamps above ceiling
+        let speech = LevelEnvelope.normalized(peak: 0.1) // −20 dBFS
         XCTAssertGreaterThan(speech, 0.55)
-        XCTAssertLessThan(speech, 0.8)                                                  // not saturated
+        XCTAssertLessThan(speech, 0.8) // not saturated
 
         var env = LevelEnvelope()
         let up = env.update(peak: 0.5)
-        XCTAssertGreaterThan(up, 0.5)                                                   // fast attack
+        XCTAssertGreaterThan(up, 0.5) // fast attack
         let down = env.update(peak: 0)
-        XCTAssertGreaterThan(down, up * 0.8)                                            // slow release
+        XCTAssertGreaterThan(down, up * 0.8) // slow release
         XCTAssertLessThan(down, up)
     }
 

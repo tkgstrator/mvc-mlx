@@ -10,7 +10,7 @@ public struct MVCLoRATrainingConfig: Sendable, Equatable {
     public var steps: Int = 400
     public var learningRate: Float = 2e-4
     public var weightDecay: Float = 1e-4
-    public var cropFrames: Int = 96       // 0.96 s = 46,080 samples @ 48 kHz
+    public var cropFrames: Int = 96 // 0.96 s = 46,080 samples @ 48 kHz
     public var gradClipNorm: Float = 2.0
     public var saveMerged: Bool = true
     public var saveAdapterOnly: Bool = true
@@ -87,7 +87,7 @@ public struct MVCLoRAProgress: Sendable {
         loss: Float,
         avgStepMs: Double,
         etaSeconds: Double,
-        message: String
+        message: String,
     ) {
         self.phase = phase
         self.step = step
@@ -117,33 +117,33 @@ private struct RealSTFTResolution {
     let nFFT: Int
     let hop: Int
     let overlapFactor: Int // nFFT / hop == 4
-    let cosW: MLXArray     // [nFFT, bins]
-    let sinW: MLXArray     // [nFFT, bins]
+    let cosW: MLXArray // [nFFT, bins]
+    let sinW: MLXArray // [nFFT, bins]
 
     init(nFFT: Int, hop: Int) {
         precondition(nFFT % hop == 0)
         self.nFFT = nFFT
         self.hop = hop
-        self.overlapFactor = nFFT / hop
+        overlapFactor = nFFT / hop
         let bins = nFFT / 2 + 1
         var win = [Float](repeating: 0, count: nFFT)
-        for n in 0..<nFFT {
+        for n in 0 ..< nFFT {
             win[n] = 0.5 - 0.5 * cosf(2.0 * Float.pi * Float(n) / Float(nFFT))
         }
         var cBuf = [Float](repeating: 0, count: nFFT * bins)
         var sBuf = [Float](repeating: 0, count: nFFT * bins)
         let twoPiOverN = 2.0 * Double.pi / Double(nFFT)
-        for n in 0..<nFFT {
+        for n in 0 ..< nFFT {
             let wn = Double(win[n])
-            for k in 0..<bins {
+            for k in 0 ..< bins {
                 let ang = twoPiOverN * Double(k) * Double(n)
                 cBuf[n * bins + k] = Float(wn * cos(ang))
                 sBuf[n * bins + k] = Float(-wn * sin(ang))
             }
         }
-        self.cosW = MLXArray(cBuf, [nFFT, bins])
-        self.sinW = MLXArray(sBuf, [nFFT, bins])
-        eval(self.cosW, self.sinW)
+        cosW = MLXArray(cBuf, [nFFT, bins])
+        sinW = MLXArray(sBuf, [nFFT, bins])
+        eval(cosW, sinW)
     }
 
     func magnitude(_ wav1D: MLXArray) -> MLXArray {
@@ -151,12 +151,12 @@ private struct RealSTFTResolution {
         let n = wav1D.dim(0)
         let nBlocks = n / hop
         let usable = nBlocks * hop
-        let blocks = wav1D[0..<usable].reshaped([nBlocks, hop])
+        let blocks = wav1D[0 ..< usable].reshaped([nBlocks, hop])
         let nFrames = max(1, nBlocks - overlapFactor + 1)
         var parts: [MLXArray] = []
         parts.reserveCapacity(overlapFactor)
-        for j in 0..<overlapFactor {
-            parts.append(blocks[j..<(j + nFrames), 0...])
+        for j in 0 ..< overlapFactor {
+            parts.append(blocks[j ..< (j + nFrames), 0...])
         }
         let frames = concatenated(parts, axis: 1) // [nFrames, nFFT]
         let re = matmul(frames, cosW)
@@ -182,14 +182,14 @@ private struct MultiResSTFTLoss {
                 fMin: 0.0,
                 fMax: Double(MVCConstants.outSR / 2),
                 nMels: Self.melBands,
-                sampleRate: MVCConstants.outSR
+                sampleRate: MVCConstants.outSR,
             ), [bins, Self.melBands])
             eval(fb)
-            self.melFB = fb
+            melFB = fb
         } else {
-            self.melFB = nil
+            melFB = nil
         }
-        self.resolutions = [
+        resolutions = [
             RealSTFTResolution(nFFT: 256, hop: 64),
             RealSTFTResolution(nFFT: 512, hop: 128),
             RealSTFTResolution(nFFT: 1024, hop: 256),
@@ -224,10 +224,10 @@ private struct MultiResSTFTLoss {
 // MARK: - Precomputed Clip & Batch
 
 private struct PrecomputedClip {
-    let ph: [Float]      // [T * 768]
-    let f0: [Float]      // [T]
-    let uv: [Float]      // [T]
-    let wav48: [Float]   // [T * 480]
+    let ph: [Float] // [T * 768]
+    let f0: [Float] // [T]
+    let uv: [Float] // [T]
+    let wav48: [Float] // [T * 480]
     let frames: Int
 }
 
@@ -250,14 +250,14 @@ private struct PrecomputedClip {
     public init(clips source: [(uv: [Float], wav48: [Float])]) {
         let hop = MVCConstants.outHop
         let rms: [[Float]] = source.map { clip in
-            (0..<clip.uv.count).map { t in
+            (0 ..< clip.uv.count).map { t in
                 var sum: Float = 0
-                for i in (t * hop)..<((t + 1) * hop) { sum += clip.wav48[i] * clip.wav48[i] }
+                for i in (t * hop) ..< ((t + 1) * hop) { sum += clip.wav48[i] * clip.wav48[i] }
                 return (sum / Float(hop)).squareRoot()
             }
         }
         // Active = within -26 dB of the dataset's speech level and above -60 dBFS. Keeps unvoiced consonants, drops silence.
-        let sorted = rms.flatMap { $0 }.sorted()
+        let sorted = rms.flatMap(\.self).sorted()
         let p90 = sorted.isEmpty ? 0 : sorted[Int(0.9 * Double(sorted.count - 1))]
         let threshold = max(Float(1e-3), 0.05 * p90)
 
@@ -276,8 +276,8 @@ private struct PrecomputedClip {
             total += max(1.0, Double(active[active.count - 1]) + 0.25 * Double(clip.uv.count))
             cumulative.append(total)
         }
-        self.clips = index
-        self.cumulativeWeights = cumulative
+        clips = index
+        cumulativeWeights = cumulative
     }
 
     public func sample(cropFrames: Int, priority: Float, nextUniform: () -> Double) -> (clip: Int, start: Int) {
@@ -292,7 +292,7 @@ private struct PrecomputedClip {
         let preferVoiced = nextUniform() < Double(priority)
         var best = 0
         var bestScore = -Double.infinity
-        for _ in 0..<(preferVoiced ? Self.voicedCandidates : Self.activeCandidates) {
+        for _ in 0 ..< (preferVoiced ? Self.voicedCandidates : Self.activeCandidates) {
             let start = Int(nextUniform() * Double(maxStart + 1)) % (maxStart + 1)
             let active = count(clip.activePrefix, start)
             let score = preferVoiced ? 0.7 * count(clip.voicedPrefix, start) + 0.3 * active : active
@@ -337,11 +337,11 @@ public final class MVCLoRATrainer: @unchecked Sendable {
 
     /// Scans a directory recursively for supported audio clips (`.wav`, `.m4a`, `.mp3`, `.flac`, `.aiff`, `.caf`).
     public static func discoverAudioFiles(in directory: URL) -> [URL] {
-        let exts: Set<String> = ["wav", "m4a", "mp3", "flac", "aiff", "aif", "caf"]
+        let exts: Set = ["wav", "m4a", "mp3", "flac", "aiff", "aif", "caf"]
         guard let en = FileManager.default.enumerator(
             at: directory,
             includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
+            options: [.skipsHiddenFiles],
         ) else { return [] }
         var out: [URL] = []
         for case let url as URL in en {
@@ -358,7 +358,8 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         let format = file.processingFormat
         let frameCount = AVAudioFrameCount(file.length)
         guard frameCount > 0,
-              let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else {
+              let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount)
+        else {
             return ([], [])
         }
         try file.read(into: buf)
@@ -366,9 +367,9 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         let chCount = max(1, Int(format.channelCount))
         var mono = [Float](repeating: 0, count: n)
         if let chData = buf.floatChannelData {
-            for c in 0..<chCount {
+            for c in 0 ..< chCount {
                 let ptr = chData[c]
-                for i in 0..<n { mono[i] += ptr[i] / Float(chCount) }
+                for i in 0 ..< n { mono[i] += ptr[i] / Float(chCount) }
             }
         }
         let wav48 = resampleLinear(mono, from: format.sampleRate, to: Double(MVCConstants.outSR))
@@ -382,7 +383,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         let nOut = max(1, Int((Double(input.count) * dstSr / srcSr).rounded()))
         var out = [Float](repeating: 0, count: nOut)
         let ratio = Double(input.count - 1) / Double(max(1, nOut - 1))
-        for i in 0..<nOut {
+        for i in 0 ..< nOut {
             let pos = Double(i) * ratio
             let lo = Int(pos)
             let hi = min(input.count - 1, lo + 1)
@@ -399,12 +400,12 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         for (k, arr) in weights where arr.ndim == 2 {
             let isFront = k.hasPrefix("front.") && (
                 k == "front.emb_w" || k == "front.proj_w" ||
-                k.hasSuffix(".qkv_w") || k.hasSuffix(".o_w") ||
-                k.hasSuffix(".f1_w") || k.hasSuffix(".f2_w")
+                    k.hasSuffix(".qkv_w") || k.hasSuffix(".o_w") ||
+                    k.hasSuffix(".f1_w") || k.hasSuffix(".f2_w")
             )
             let isFlow = k.hasPrefix("flow.") && (
                 k.hasSuffix(".pre_w") || k.contains(".in_w.") ||
-                k.contains(".rs_w.") || k.hasSuffix(".post_w")
+                    k.contains(".rs_w.") || k.hasSuffix(".post_w")
             )
             let isDec = k == "dec.pre_w" || (k.hasPrefix("dec.s") && k.hasSuffix(".up_w"))
             let isStage0MRF = includeStage0MRF && k.hasPrefix("dec.s0.rb") && (k.hasSuffix(".c1_w") || k.hasSuffix(".c2_w"))
@@ -478,7 +479,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         outputDirectory: URL,
         voiceName: String,
         config: MVCLoRATrainingConfig = MVCLoRATrainingConfig(),
-        onProgress: ((MVCLoRAProgress) -> Void)? = nil
+        onProgress: ((MVCLoRAProgress) -> Void)? = nil,
     ) throws -> MVCLoRATrainingResult {
         lock.lock()
         cancelled = false
@@ -503,7 +504,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
 
         onProgress?(MVCLoRAProgress(
             phase: .scanning, step: 0, totalSteps: config.steps, loss: 0,
-            avgStepMs: 0, etaSeconds: 0, message: "Loading frontends & base MVC v6 weights..."
+            avgStepMs: 0, etaSeconds: 0, message: "Loading frontends & base MVC v6 weights...",
         ))
 
         let mel = CausalLogMelMLX()
@@ -540,15 +541,15 @@ public final class MVCLoRATrainer: @unchecked Sendable {
             onProgress?(MVCLoRAProgress(
                 phase: .precomputing, step: idx + 1, totalSteps: audioFiles.count, loss: 0,
                 avgStepMs: 0, etaSeconds: 0,
-                message: "Extracting features (\(idx + 1)/\(audioFiles.count)): \(fileURL.lastPathComponent)"
+                message: "Extracting features (\(idx + 1)/\(audioFiles.count)): \(fileURL.lastPathComponent)",
             ))
             let (wav48, wav16) = try Self.loadMono48kAnd16k(url: fileURL)
             let minFrames = 32
             let tFrames = min(wav16.count / MVCConstants.inHop, wav48.count / MVCConstants.outHop)
             guard tFrames >= minFrames else { continue }
 
-            let w16Trim = Array(wav16[0..<(tFrames * MVCConstants.inHop)])
-            let w48Trim = Array(wav48[0..<(tFrames * MVCConstants.outHop)])
+            let w16Trim = Array(wav16[0 ..< (tFrames * MVCConstants.inHop)])
+            let w48Trim = Array(wav48[0 ..< (tFrames * MVCConstants.outHop)])
             let melArr = mel.forward(MLXArray(w16Trim, [1, w16Trim.count]))
             let (hzMx, uvMx, _) = rmvpe.forwardFromMel(melArr, lookaheadMs: 20)
             let phMx = content.forwardFromMel(melArr, lookaheadMs: 40)
@@ -560,16 +561,16 @@ public final class MVCLoRATrainer: @unchecked Sendable {
             let n = min(tFrames, min(hzArr.count, phArr.count / MVCConstants.contentDim))
             guard n >= minFrames else { continue }
 
-            for i in 0..<n where uvArr[i] > 0.5 && hzArr[i] >= 60 && hzArr[i] <= 900 {
+            for i in 0 ..< n where uvArr[i] > 0.5 && hzArr[i] >= 60 && hzArr[i] <= 900 {
                 voicedF0All.append(hzArr[i])
             }
             totalAudioSec += Double(n) * 0.01
             clips.append(PrecomputedClip(
-                ph: Array(phArr[0..<(n * MVCConstants.contentDim)]),
-                f0: Array(hzArr[0..<n]),
-                uv: Array(uvArr[0..<n]),
-                wav48: Array(w48Trim[0..<(n * MVCConstants.outHop)]),
-                frames: n
+                ph: Array(phArr[0 ..< (n * MVCConstants.contentDim)]),
+                f0: Array(hzArr[0 ..< n]),
+                uv: Array(uvArr[0 ..< n]),
+                wav48: Array(w48Trim[0 ..< (n * MVCConstants.outHop)]),
+                frames: n,
             ))
         }
 
@@ -590,7 +591,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         let rank = max(4, config.rank)
         let scale = config.loraScale
 
-        var rngState: UInt64 = UInt64(bitPattern: Int64(config.seed)) ^ 0x9E37_79B9_7F4A_7C15
+        var rngState = UInt64(bitPattern: Int64(config.seed)) ^ 0x9E37_79B9_7F4A_7C15
         func nextUniform() -> Double {
             rngState &+= 0x9E37_79B9_7F4A_7C15
             var z = rngState
@@ -623,7 +624,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
             let bName = ndKey(key, "_B")
             let std = Float(1.0 / sqrt(Double(inDim)))
             var aBuf = [Float](repeating: 0, count: inDim * rank)
-            for i in 0..<aBuf.count { aBuf[i] = nextGaussian() * std }
+            for i in 0 ..< aBuf.count { aBuf[i] = nextGaussian() * std }
             let aArr = MLXArray(aBuf, [inDim, rank])
             let bArr = MLXArray.zeros([rank, outDim], dtype: .float32)
             loraParams[aName] = aArr
@@ -669,7 +670,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
                 znArr: batch.zn,
                 harArr: batch.har,
                 p: pEff,
-                mrfModes: mrfModes
+                mrfModes: mrfModes,
             )
             let loss = mrStft(pred: yPred, target: batch.gt48)
             return [loss]
@@ -690,7 +691,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         let cropPriority = min(config.voicedCropPriority, 1.0)
         let cropSampler = cropPriority > 0 ? VoicedCropSampler(clips: clips.map { (uv: $0.uv, wav48: $0.wav48) }) : nil
 
-        /// Random crop -> model inputs + 48 kHz target. `seedOffset` selects the latent / excitation noise.
+        // Random crop -> model inputs + 48 kHz target. `seedOffset` selects the latent / excitation noise.
         func sampleBatch(seedOffset: Int) -> LoRABatch {
             let clipIdx: Int
             let startF: Int
@@ -704,10 +705,10 @@ public final class MVCLoRATrainer: @unchecked Sendable {
             let clip = clips[clipIdx]
             let cropT = min(config.cropFrames, clip.frames)
 
-            let phSlice = Array(clip.ph[(startF * MVCConstants.contentDim)..<((startF + cropT) * MVCConstants.contentDim)])
-            let f0Slice = Array(clip.f0[startF..<(startF + cropT)])
-            let uvSlice = Array(clip.uv[startF..<(startF + cropT)])
-            let gtSlice = Array(clip.wav48[(startF * MVCConstants.outHop)..<((startF + cropT) * MVCConstants.outHop)])
+            let phSlice = Array(clip.ph[(startF * MVCConstants.contentDim) ..< ((startF + cropT) * MVCConstants.contentDim)])
+            let f0Slice = Array(clip.f0[startF ..< (startF + cropT)])
+            let uvSlice = Array(clip.uv[startF ..< (startF + cropT)])
+            let gtSlice = Array(clip.wav48[(startF * MVCConstants.outHop) ..< ((startF + cropT) * MVCConstants.outHop)])
 
             let f0r = MVCV6Vits48MLX.rvcF0(f0: f0Slice, uv: uvSlice)
             let pitch = MVCV6Vits48MLX.f0ToCoarse(f0r)
@@ -719,21 +720,21 @@ public final class MVCLoRATrainer: @unchecked Sendable {
                 pitch: MLXArray(pitch, [1, cropT]),
                 zn: MLXArray(zn, [1, cropT, MVCV6Vits48MLX.inter]),
                 har: MLXArray(har, [1, cropT * MVCConstants.outHop]),
-                gt48: MLXArray(gtSlice, [1, cropT * MVCConstants.outHop])
+                gt48: MLXArray(gtSlice, [1, cropT * MVCConstants.outHop]),
             )
         }
 
-        for step in 1...config.steps {
+        for step in 1 ... config.steps {
             let stepT0 = CFAbsoluteTimeGetCurrent()
             let paramND = NestedDictionary(values: loraParams.mapValues { NestedItem<String, MLXArray>.value($0) })
             var lossArr = MLXArray(Float(0.0))
             var gradsDict: [String: MLXArray] = Dictionary(minimumCapacity: flatParamNames.count)
 
-            for micro in 0..<accum {
+            for micro in 0 ..< accum {
                 if isCancelled() {
                     onProgress?(MVCLoRAProgress(
                         phase: .cancelled, step: step, totalSteps: config.steps, loss: finalLoss,
-                        avgStepMs: emaStepMs, etaSeconds: 0, message: "Cancelled at step \(step)"
+                        avgStepMs: emaStepMs, etaSeconds: 0, message: "Cancelled at step \(step)",
                     ))
                     throw CancellationError()
                 }
@@ -825,14 +826,14 @@ public final class MVCLoRATrainer: @unchecked Sendable {
                 loss: lossVal,
                 avgStepMs: emaStepMs,
                 etaSeconds: etaSec,
-                message: String(format: "Step %d/%d · loss=%.4f · %.0f ms/step", step, config.steps, lossVal, emaStepMs)
+                message: String(format: "Step %d/%d · loss=%.4f · %.0f ms/step", step, config.steps, lossVal, emaStepMs),
             ))
         }
 
         // 5. Save lightweight LoRA adapter & zero-overhead merged .safetensors
         onProgress?(MVCLoRAProgress(
             phase: .saving, step: config.steps, totalSteps: config.steps, loss: finalLoss,
-            avgStepMs: emaStepMs, etaSeconds: 0, message: "Saving .safetensors weights..."
+            avgStepMs: emaStepMs, etaSeconds: 0, message: "Saving .safetensors weights...",
         ))
 
         // The base must still be the exact file that was hashed / trained on.
@@ -894,7 +895,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
         onProgress?(MVCLoRAProgress(
             phase: .completed, step: config.steps, totalSteps: config.steps, loss: finalLoss,
             avgStepMs: emaStepMs, etaSeconds: 0,
-            message: String(format: "Done in %.1fs (loss %.4f -> %.4f)", elapsed, initialLoss, finalLoss)
+            message: String(format: "Done in %.1fs (loss %.4f -> %.4f)", elapsed, initialLoss, finalLoss),
         ))
 
         return MVCLoRATrainingResult(
@@ -906,7 +907,7 @@ public final class MVCLoRATrainer: @unchecked Sendable {
             initialLoss: initialLoss,
             finalLoss: finalLoss,
             trainableParamCount: trainableCount,
-            elapsedSeconds: elapsed
+            elapsedSeconds: elapsed,
         )
     }
 }

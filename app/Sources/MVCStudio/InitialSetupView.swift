@@ -121,38 +121,38 @@ struct InitialSetupView: View {
                 .lineLimit(1)
             Spacer()
             switch st {
-            case .installed(let sizeMB):
-                HStack(spacing: 5) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(ShadcnTheme.positive)
-                    Text(String(format: "%.1f MB", sizeMB))
+                case let .installed(sizeMB):
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(ShadcnTheme.positive)
+                        Text(String(format: "%.1f MB", sizeMB))
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
+                    }
+                case let .downloading(prog, writtenMB, totalMB):
+                    HStack(spacing: 8) {
+                        if totalMB > 0 {
+                            Text(String(format: "%.1f / %.1f MB", writtenMB, totalMB))
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(ShadcnTheme.foreground(scheme))
+                        } else {
+                            Text("\(Int((prog * 100).rounded()))%")
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(ShadcnTheme.foreground(scheme))
+                        }
+                    }
+                case let .failed(msg):
+                    Text(msg)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(ShadcnTheme.destructive)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 190, alignment: .trailing)
+                case .notInstalled:
+                    Text(spec.sizeHint)
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
-                }
-            case .downloading(let prog, let writtenMB, let totalMB):
-                HStack(spacing: 8) {
-                    if totalMB > 0 {
-                        Text(String(format: "%.1f / %.1f MB", writtenMB, totalMB))
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundStyle(ShadcnTheme.foreground(scheme))
-                    } else {
-                        Text("\(Int((prog * 100).rounded()))%")
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundStyle(ShadcnTheme.foreground(scheme))
-                    }
-                }
-            case .failed(let msg):
-                Text(msg)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(ShadcnTheme.destructive)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: 190, alignment: .trailing)
-            case .notInstalled:
-                Text(spec.sizeHint)
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .foregroundStyle(ShadcnTheme.mutedForeground(scheme))
             }
         }
         .padding(.vertical, 10)

@@ -54,7 +54,7 @@ public final class MVCEngine: @unchecked Sendable {
         defaultVoice: String? = nil,
         baseVoiceURL: URL? = nil,
         voiceBaseURLs: [String: URL] = [:],
-        warmup: Bool = true
+        warmup: Bool = true,
     ) throws -> MVCEngineLoadReport {
         try queue.sync {
             guard let firstEntry = voiceURLs.sorted(by: { $0.key < $1.key }).first else {
@@ -79,7 +79,7 @@ public final class MVCEngine: @unchecked Sendable {
                     // zScale must match MVCLoRATrainer so LoRA adapters are trained under the inference noise level.
                     v6Opt = try MVCV6Vits48MLX(
                         safetensorsURL: url, voiceName: key, zScale: MVCV6Vits48MLX.defaultZScale,
-                        baseURL: voiceBaseURLs[key] ?? baseVoiceURL
+                        baseURL: voiceBaseURLs[key] ?? baseVoiceURL,
                     )
                     primaryKey = key
                     break
@@ -113,7 +113,7 @@ public final class MVCEngine: @unchecked Sendable {
 
             if warmup {
                 let dummy = [Float](repeating: 0, count: self.config.chunkSamplesIn)
-                for _ in 0..<40 {
+                for _ in 0 ..< 40 {
                     _ = self.stepLocked(dummy, padInitial: true)
                 }
                 self.resetLocked()
@@ -123,7 +123,7 @@ public final class MVCEngine: @unchecked Sendable {
                 loadedVoices: v6Mod.voices,
                 activeVoice: primaryKey,
                 skippedVoices: skipped,
-                skippedKinds: kinds
+                skippedKinds: kinds,
             )
         }
     }
@@ -218,7 +218,7 @@ public final class MVCEngine: @unchecked Sendable {
             voices: v6?.voices ?? [],
             config: config,
             lastComputeMs: lastComputeMs,
-            totalChunks: totalChunks
+            totalChunks: totalChunks,
         )
     }
 
@@ -246,7 +246,7 @@ public final class MVCEngine: @unchecked Sendable {
             var cfArr = [Float](repeating: 0, count: m)
             var phList: [[Float]] = []
             phList.reserveCapacity(m)
-            for i in 0..<m {
+            for i in 0 ..< m {
                 let (h, u, c) = pitchFifo.removeFirst()
                 hzArr[i] = h
                 uvArr[i] = u > 0.5 ? 1.0 : 0.0
@@ -254,7 +254,7 @@ public final class MVCEngine: @unchecked Sendable {
                 phList.append(contentFifo.removeFirst())
             }
             let shifted = pitchTracker.step(hz: hzArr, uv: uvArr, conf: cfArr)
-            for i in 0..<m {
+            for i in 0 ..< m {
                 genPh.append(phList[i])
                 genHz.append(shifted[i])
                 genUV.append(uvArr[i])
@@ -268,9 +268,9 @@ public final class MVCEngine: @unchecked Sendable {
             let winCount = fresh + lg
             var phFlat: [Float] = []
             phFlat.reserveCapacity(winCount * MVCConstants.contentDim)
-            for i in 0..<winCount { phFlat.append(contentsOf: genPh[i]) }
-            let hzWin = Array(genHz[0..<winCount])
-            let uvWin = Array(genUV[0..<winCount])
+            for i in 0 ..< winCount { phFlat.append(contentsOf: genPh[i]) }
+            let hzWin = Array(genHz[0 ..< winCount])
+            let uvWin = Array(genUV[0 ..< winCount])
             genPh.removeFirst(fresh)
             genHz.removeFirst(fresh)
             genUV.removeFirst(fresh)
@@ -284,7 +284,7 @@ public final class MVCEngine: @unchecked Sendable {
         var phFlat: [Float] = []
         phFlat.reserveCapacity((avail + lg) * MVCConstants.contentDim)
         for p in genPh { phFlat.append(contentsOf: p) }
-        for _ in 0..<lg { phFlat.append(contentsOf: genPh.last!) }
+        for _ in 0 ..< lg { phFlat.append(contentsOf: genPh.last!) }
         let hzWin = genHz + Array(repeating: genHz.last!, count: lg)
         let uvWin = genUV + Array(repeating: genUV.last!, count: lg)
         genPh.removeAll(); genHz.removeAll(); genUV.removeAll()
@@ -297,7 +297,8 @@ public final class MVCEngine: @unchecked Sendable {
         let expectedOut = (pcm16k.count * MVCConstants.outSR) / MVCConstants.inSR
         let t0 = CFAbsoluteTimeGetCurrent()
         guard let mel, let content, let rmvpe, !config.bypass,
-              let curPcm = pcmState, var cSt = contentState, var rSt = rmvpeState else {
+              let curPcm = pcmState, var cSt = contentState, var rSt = rmvpeState
+        else {
             let out = mvcUpsampleLinear16kTo48k(pcm16k)
             let dt = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
             lastComputeMs = dt
@@ -330,14 +331,14 @@ public final class MVCEngine: @unchecked Sendable {
                 let hArr = hzMx.asType(.float32).asArray(Float.self)
                 let uArr = uvMx.asType(.float32).asArray(Float.self)
                 let cArr = cfMx.asType(.float32).asArray(Float.self)
-                for i in 0..<nPitch { pitchFifo.append((hArr[i], uArr[i], cArr[i])) }
+                for i in 0 ..< nPitch { pitchFifo.append((hArr[i], uArr[i], cArr[i])) }
             }
             let nPh = phMx.dim(1)
             if nPh > 0 {
                 let pFlat = phMx.asType(.float32).asArray(Float.self)
                 let d = MVCConstants.contentDim
-                for i in 0..<nPh {
-                    contentFifo.append(Array(pFlat[(i * d)..<((i + 1) * d)]))
+                for i in 0 ..< nPh {
+                    contentFifo.append(Array(pFlat[(i * d) ..< ((i + 1) * d)]))
                 }
             }
         }
@@ -366,14 +367,14 @@ public final class MVCEngine: @unchecked Sendable {
             let hArr = hzMx.asType(.float32).asArray(Float.self)
             let uArr = uvMx.asType(.float32).asArray(Float.self)
             let cArr = cfMx.asType(.float32).asArray(Float.self)
-            for i in 0..<nPitch { pitchFifo.append((hArr[i], uArr[i], cArr[i])) }
+            for i in 0 ..< nPitch { pitchFifo.append((hArr[i], uArr[i], cArr[i])) }
         }
         let nPh = phMx.dim(1)
         if nPh > 0 {
             let pFlat = phMx.asType(.float32).asArray(Float.self)
             let d = MVCConstants.contentDim
-            for i in 0..<nPh {
-                contentFifo.append(Array(pFlat[(i * d)..<((i + 1) * d)]))
+            for i in 0 ..< nPh {
+                contentFifo.append(Array(pFlat[(i * d) ..< ((i + 1) * d)]))
             }
         }
         var tail = drainAlignedLocked(forceFlush: true)
@@ -406,11 +407,11 @@ public final class MVCEngine: @unchecked Sendable {
         let n = min(hzArr.count, phFlat.count / MVCConstants.contentDim)
         guard n > 0 else { return ([Float](repeating: 0, count: targetLen), 0) }
 
-        let shifted = pitchTracker.step(hz: Array(hzArr[0..<n]), uv: Array(uvArr[0..<n]), conf: Array(cfArr[0..<n]))
+        let shifted = pitchTracker.step(hz: Array(hzArr[0 ..< n]), uv: Array(uvArr[0 ..< n]), conf: Array(cfArr[0 ..< n]))
         let yMx = v6.forward(
-            ph: Array(phFlat[0..<(n * MVCConstants.contentDim)]),
+            ph: Array(phFlat[0 ..< (n * MVCConstants.contentDim)]),
             f0: shifted,
-            uv: Array(uvArr[0..<n])
+            uv: Array(uvArr[0 ..< n]),
         )
         eval(yMx)
         var out = yMx.asType(.float32).asArray(Float.self)
@@ -419,7 +420,7 @@ public final class MVCEngine: @unchecked Sendable {
         if out.count < targetLen {
             out.append(contentsOf: [Float](repeating: 0, count: targetLen - out.count))
         }
-        return (Array(out[0..<targetLen]), dt)
+        return (Array(out[0 ..< targetLen]), dt)
     }
 
     private func convertStreamLocked(_ pcm16k: [Float]) -> ([Float], Double) {
@@ -431,7 +432,7 @@ public final class MVCEngine: @unchecked Sendable {
         out.reserveCapacity(targetLen)
         var pos = 0
         while pos < pcm16k.count {
-            var chunk = Array(pcm16k[pos..<min(pcm16k.count, pos + stepN)])
+            var chunk = Array(pcm16k[pos ..< min(pcm16k.count, pos + stepN)])
             if chunk.count < stepN {
                 chunk.append(contentsOf: [Float](repeating: 0, count: stepN - chunk.count))
             }
@@ -446,6 +447,6 @@ public final class MVCEngine: @unchecked Sendable {
         if out.count < targetLen {
             out.append(contentsOf: [Float](repeating: 0, count: targetLen - out.count))
         }
-        return (Array(out[0..<targetLen]), dt)
+        return (Array(out[0 ..< targetLen]), dt)
     }
 }

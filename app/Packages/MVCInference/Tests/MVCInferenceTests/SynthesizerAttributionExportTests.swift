@@ -26,17 +26,18 @@ final class SynthesizerAttributionExportTests: XCTestCase {
         let major = d[6]
         let hlen = major == 1 ? Int(d[8]) | Int(d[9]) << 8 : Int(d[8]) | Int(d[9]) << 8 | Int(d[10]) << 16 | Int(d[11]) << 24
         let hstart = major == 1 ? 10 : 12
-        let header = String(data: d[hstart..<(hstart + hlen)], encoding: .ascii) ?? ""
+        let header = String(data: d[hstart ..< (hstart + hlen)], encoding: .ascii) ?? ""
         guard header.contains("'<f4'"), header.contains("'fortran_order': False"),
-              let open = header.range(of: "'shape': ("), let close = header[open.upperBound...].firstIndex(of: ")") else {
+              let open = header.range(of: "'shape': ("), let close = header[open.upperBound...].firstIndex(of: ")")
+        else {
             throw NSError(domain: "npy", code: 2, userInfo: [NSLocalizedDescriptionKey: "unsupported npy header: \(header)"])
         }
-        let dims = header[open.upperBound..<close].split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        let dims = header[open.upperBound ..< close].split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
         guard dims.count == 2 else { throw NSError(domain: "npy", code: 3) }
         let (t, c) = (dims[0], dims[1])
         let body = d[(hstart + hlen)...]
         let flat: [Float] = body.withUnsafeBytes { Array($0.bindMemory(to: Float.self).prefix(t * c)) }
-        return (0..<t).map { Array(flat[($0 * c)..<(($0 + 1) * c)]) }
+        return (0 ..< t).map { Array(flat[($0 * c) ..< (($0 + 1) * c)]) }
     }
 
     static func readWavF32(_ url: URL) throws -> [Float] {
@@ -47,11 +48,11 @@ final class SynthesizerAttributionExportTests: XCTestCase {
     /// Mean frame cosine of `a[t]` vs `b[t + shift]` over the overlap.
     static func meanCos(_ a: [[Float]], _ b: [[Float]], shift: Int) -> Double {
         var s = 0.0, n = 0
-        for t in 0..<a.count {
+        for t in 0 ..< a.count {
             let u = t + shift
             guard u >= 0, u < b.count else { continue }
             var dot = 0.0, na = 0.0, nb = 0.0
-            for k in 0..<a[t].count {
+            for k in 0 ..< a[t].count {
                 let x = Double(a[t][k]), y = Double(b[u][k])
                 dot += x * y; na += x * x; nb += y * y
             }
@@ -64,7 +65,7 @@ final class SynthesizerAttributionExportTests: XCTestCase {
     static func maxAbsDiff(_ a: [Float], _ b: [Float]) -> Float {
         guard a.count == b.count else { return .infinity }
         var m: Float = 0
-        for i in 0..<a.count { m = max(m, abs(a[i] - b[i])) }
+        for i in 0 ..< a.count { m = max(m, abs(a[i] - b[i])) }
         return m
     }
 
@@ -94,7 +95,7 @@ final class SynthesizerAttributionExportTests: XCTestCase {
         try FileManager.default.createDirectory(at: outRoot, withIntermediateDirectories: true)
 
         let names = try FileManager.default.contentsOfDirectory(atPath: inDir.path).filter { $0.hasSuffix(".wav") }.sorted()
-        let clips = try names.map { (name: $0, pcm: try LP.readWav16(inDir.appendingPathComponent($0))) }
+        let clips = try names.map { try (name: $0, pcm: LP.readWav16(inDir.appendingPathComponent($0))) }
         var checks = ""
         func log(_ s: String) { print("[S0] " + s); checks += s + "\n" }
 
@@ -109,13 +110,13 @@ final class SynthesizerAttributionExportTests: XCTestCase {
         // Alignment: student(v3 offline, 40 ms head)[t] vs teacher[t + s], s in -3...3, pooled over clips.
         var pooled = [Double](repeating: 0, count: 7)
         for (i, c) in clips.enumerated() {
-            let cs = (-3...3).map { Self.meanCos(studentOff[i], teacher[i], shift: $0) }
-            for k in 0..<7 { pooled[k] += cs[k] / Double(clips.count) }
-            let best = cs.indices.max { cs[$0] < cs[$1] }!
+            let cs = (-3 ... 3).map { Self.meanCos(studentOff[i], teacher[i], shift: $0) }
+            for k in 0 ..< 7 { pooled[k] += cs[k] / Double(clips.count) }
+            let best = try XCTUnwrap(cs.indices.max { cs[$0] < cs[$1] })
             log("align \(c.name) T_student=\(studentOff[i].count) T_teacher=\(teacher[i].count) best_shift=\(best - 3) cos=" +
                 cs.map { String(format: "%.4f", $0) }.joined(separator: ","))
         }
-        let bestShift = pooled.indices.max { pooled[$0] < pooled[$1] }! - 3
+        let bestShift = try XCTUnwrap(pooled.indices.max { pooled[$0] < pooled[$1] }) - 3
         log("align pooled shift -3..3 cos=" + pooled.map { String(format: "%.4f", $0) }.joined(separator: ",") + " -> best_shift=\(bestShift)")
         Memory.clearCache()
 
@@ -141,9 +142,9 @@ final class SynthesizerAttributionExportTests: XCTestCase {
                     for (i, clip) in clips.enumerated() {
                         rp.setStaticPitchShift(shifts[i])
                         switch c.feature {
-                        case .student: rp.contentOverride = nil; rp.contentOverrideShift = 0
-                        case .teacher: rp.contentOverride = teacher[i]; rp.contentOverrideShift = bestShift
-                        case .studentOffline: rp.contentOverride = studentOff[i]; rp.contentOverrideShift = 0
+                            case .student: rp.contentOverride = nil; rp.contentOverrideShift = 0
+                            case .teacher: rp.contentOverride = teacher[i]; rp.contentOverrideShift = bestShift
+                            case .studentOffline: rp.contentOverride = studentOff[i]; rp.contentOverrideShift = 0
                         }
                         let y = LP.streamAligned(rp, clip.pcm)
                         XCTAssertEqual(y.count, clip.pcm.count * 3)

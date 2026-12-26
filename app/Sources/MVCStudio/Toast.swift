@@ -10,16 +10,16 @@ enum ToastKind: Sendable, Equatable {
     /// Auto-dismiss delay in seconds (errors linger a little longer).
     var defaultDuration: TimeInterval {
         switch self {
-        case .success, .info: return 3.0
-        case .error: return 5.0
+            case .success, .info: 3.0
+            case .error: 5.0
         }
     }
 
     var symbolName: String {
         switch self {
-        case .success: return "checkmark.circle.fill"
-        case .info: return "info.circle.fill"
-        case .error: return "exclamationmark.triangle.fill"
+            case .success: "checkmark.circle.fill"
+            case .info: "info.circle.fill"
+            case .error: "exclamationmark.triangle.fill"
         }
     }
 }

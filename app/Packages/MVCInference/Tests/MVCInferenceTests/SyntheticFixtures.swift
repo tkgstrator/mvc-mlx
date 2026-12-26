@@ -29,7 +29,7 @@ enum SyntheticFixtures {
     static func rnd(_ shape: [Int], _ scale: Float, _ rng: inout RNG, dtype: DType = .float16) -> MLXArray {
         let n = shape.reduce(1, *)
         var buf = [Float](repeating: 0, count: n)
-        for i in 0..<n { buf[i] = rng.next() * scale }
+        for i in 0 ..< n { buf[i] = rng.next() * scale }
         return MLXArray(buf, shape).asType(dtype)
     }
 
@@ -44,7 +44,7 @@ enum SyntheticFixtures {
             dir: dir,
             content: dir.appendingPathComponent("content.safetensors"),
             rmvpe: dir.appendingPathComponent("rmvpe.safetensors"),
-            v6: dir.appendingPathComponent("v6.safetensors")
+            v6: dir.appendingPathComponent("v6.safetensors"),
         )
         try MLX.save(arrays: rmvpe(heads: rmvpeHeads), url: urls.rmvpe)
         try MLX.save(arrays: content(heads: contentHeads), url: urls.content)
@@ -133,7 +133,7 @@ enum SyntheticFixtures {
             "front.proj_w": rnd([192, 384], 0.05, &g, dtype: f32),
             "front.proj_b": zeros([384], f32),
         ]
-        for l in 0..<6 {
+        for l in 0 ..< 6 {
             let p = "front.l\(l)."
             t[p + "qkv_w"] = rnd([192, 576], 0.05, &g, dtype: f32)
             t[p + "qkv_b"] = zeros([576], f32)
@@ -150,13 +150,13 @@ enum SyntheticFixtures {
             t[p + "ln2_g"] = ones(192, f32)
             t[p + "ln2_b"] = zeros([192], f32)
         }
-        for fi in 0..<4 {
+        for fi in 0 ..< 4 {
             let p = "flow.f\(fi)."
             t[p + "pre_w"] = rnd([96, 192], 0.05, &g, dtype: f32)
             t[p + "pre_b"] = zeros([192], f32)
             t[p + "post_w"] = rnd([192, 96], 0.02, &g, dtype: f32)
             t[p + "post_b"] = zeros([96], f32)
-            for li in 0..<3 {
+            for li in 0 ..< 3 {
                 t[p + "in_w.\(li)"] = rnd([960, 384], 0.02, &g, dtype: f32)
                 t[p + "in_b.\(li)"] = zeros([384], f32)
                 let rsOut = (li == 2) ? 192 : 384
@@ -177,7 +177,7 @@ enum SyntheticFixtures {
             t["dec.s\(si).nz_w"] = st.nzIn > 0 ? rnd([st.nzIn, st.ch], 0.1, &g) : rnd([st.ch], 0.1, &g)
             t["dec.s\(si).nz_b"] = zeros([st.ch])
             if st.mode == 1 {
-                for di in 0..<3 {
+                for di in 0 ..< 3 {
                     t["dec.s\(si).mrf.d\(di).c1_w"] = zeros([3 * st.ch, 11, st.ch])
                     t["dec.s\(si).mrf.d\(di).c1_b"] = zeros([3 * st.ch])
                     t["dec.s\(si).mrf.d\(di).c2_w"] = zeros([3 * st.ch, 11, st.ch])
@@ -185,7 +185,7 @@ enum SyntheticFixtures {
                 }
             } else {
                 for (bi, k) in [3, 7, 11].enumerated() {
-                    for di in 0..<3 {
+                    for di in 0 ..< 3 {
                         let shape = st.mode == 2 ? [k * st.ch, st.ch] : [st.ch, k, st.ch]
                         t["dec.s\(si).rb\(bi).d\(di).c1_w"] = zeros(shape)
                         t["dec.s\(si).rb\(bi).d\(di).c1_b"] = zeros([st.ch])
@@ -211,13 +211,13 @@ enum SyntheticFixtures {
         var g = RNG(seed)
         var out = [Float](repeating: 0, count: n)
         var ph = 0.0
-        for i in 0..<n {
+        for i in 0 ..< n {
             let t = Double(i) / 16000.0
             let f0 = 140.0 + 40.0 * sin(2 * Double.pi * 0.7 * t)
             ph += f0 / 16000.0
             let env = 0.55 + 0.45 * sin(2 * Double.pi * 3.1 * t)
             var s = 0.0
-            for h in 1...6 { s += sin(2 * Double.pi * Double(h) * ph) / Double(h) }
+            for h in 1 ... 6 { s += sin(2 * Double.pi * Double(h) * ph) / Double(h) }
             out[i] = Float(0.15 * env * s) + 0.005 * g.next()
         }
         return out

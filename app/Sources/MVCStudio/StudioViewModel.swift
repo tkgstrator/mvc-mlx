@@ -11,9 +11,9 @@ enum ActiveSheet: Identifiable {
 
     var id: String {
         switch self {
-        case .addModel: return "addModel"
-        case .editModel(let p): return "editModel-\(p.id.uuidString)"
-        case .trainLoRA: return "trainLoRA"
+            case .addModel: "addModel"
+            case let .editModel(p): "editModel-\(p.id.uuidString)"
+            case .trainLoRA: "trainLoRA"
         }
     }
 }
@@ -80,7 +80,7 @@ final class StudioViewModel: ObservableObject {
     @Published var statusNote = "Ready"
     private var batchTask: Task<Void, Never>?
 
-    // Diagnostics & in-process logs (zero Python server)
+    /// Diagnostics & in-process logs (zero Python server)
     @Published var logLines: [String] = []
     /// Rolling per-chunk compute times for the p50/p95 diagnostics. Deliberately NOT `@Published`:
     /// it changes up to 50×/s and would invalidate every view observing the view model each time.
@@ -143,14 +143,14 @@ final class StudioViewModel: ObservableObject {
         refreshDevices()
         audio.onChunkLatency = { [weak self] ms in
             guard let self else { return }
-            self.latencyHistoryMs.append(ms)
-            if self.latencyHistoryMs.count > 200 {
-                self.latencyHistoryMs.removeFirst(self.latencyHistoryMs.count - 200)
+            latencyHistoryMs.append(ms)
+            if latencyHistoryMs.count > 200 {
+                latencyHistoryMs.removeFirst(latencyHistoryMs.count - 200)
             }
             let now = ProcessInfo.processInfo.systemUptime
-            if now - self.lastLatencyAnnounce >= self.latencyPublishInterval {
-                self.lastLatencyAnnounce = now
-                self.objectWillChange.send()
+            if now - lastLatencyAnnounce >= latencyPublishInterval {
+                lastLatencyAnnounce = now
+                objectWillChange.send()
             }
         }
     }
@@ -236,12 +236,12 @@ final class StudioViewModel: ObservableObject {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 guard let self else { return }
-                self.refreshDevices()
-                if let vmic = VirtualMicManager.activeDevice(in: self.devices) {
-                    self.selectedOutputDeviceID = vmic.id
-                    self.toasts.show("仮想マイクが有効になりました", kind: .success)
+                refreshDevices()
+                if let vmic = VirtualMicManager.activeDevice(in: devices) {
+                    selectedOutputDeviceID = vmic.id
+                    toasts.show("仮想マイクが有効になりました", kind: .success)
                 } else {
-                    self.toasts.show("仮想マイクを認識できませんでした。「再スキャン」を押してください", kind: .info)
+                    toasts.show("仮想マイクを認識できませんでした。「再スキャン」を押してください", kind: .info)
                 }
             }
         } catch let error where Self.isUserCancellation(error) {
@@ -300,13 +300,13 @@ final class StudioViewModel: ObservableObject {
         initialSetupTask?.cancel()
         initialSetupTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            await self.downloader.refreshManifest()
-            guard !Task.isCancelled, !self.didSkipInitialSetup else { return }
-            self.downloader.refreshInstalledStates()
-            if self.downloader.missingRequiredCount == 0 {
-                self.finishInitialSetupAndLoadEngine()
+            await downloader.refreshManifest()
+            guard !Task.isCancelled, !didSkipInitialSetup else { return }
+            downloader.refreshInstalledStates()
+            if downloader.missingRequiredCount == 0 {
+                finishInitialSetupAndLoadEngine()
             } else {
-                self.downloader.downloadMissingRequired()
+                downloader.downloadMissingRequired()
             }
         }
     }
@@ -354,13 +354,14 @@ final class StudioViewModel: ObservableObject {
             let voiceURLs = plan.voiceURLs
             guard FileManager.default.fileExists(atPath: contentURL.path),
                   FileManager.default.fileExists(atPath: rmvpeURL.path),
-                  !voiceURLs.isEmpty else {
+                  !voiceURLs.isEmpty
+            else {
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    self.isLoadingEngine = false
-                    self.isEngineLoaded = false
-                    self.reportSkippedVoices(plan.skipped, kinds: plan.skippedKinds)
-                    self.appendLog("Models not yet present in \(dir.path) — open Base Models (HF) to download .safetensors")
+                    isLoadingEngine = false
+                    isEngineLoaded = false
+                    reportSkippedVoices(plan.skipped, kinds: plan.skippedKinds)
+                    appendLog("Models not yet present in \(dir.path) — open Base Models (HF) to download .safetensors")
                 }
                 return
             }
@@ -375,47 +376,47 @@ final class StudioViewModel: ObservableObject {
                     voiceURLs: voiceURLs,
                     defaultVoice: defaultVoice,
                     voiceBaseURLs: plan.voiceBaseURLs,
-                    warmup: true
+                    warmup: true,
                 )
                 let snap = eng.snapshot()
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    self.isLoadingEngine = false
-                    self.isEngineLoaded = snap.isLoaded
-                    self.isRunningInitialSetup = false
-                    self.initialSetupError = nil
-                    self.activeVoiceKey = snap.activeVoice
-                    self.syncProfilesWithLoadedVoices(voiceURLs.filter { report.skippedVoices[$0.key] == nil })
+                    isLoadingEngine = false
+                    isEngineLoaded = snap.isLoaded
+                    isRunningInitialSetup = false
+                    initialSetupError = nil
+                    activeVoiceKey = snap.activeVoice
+                    syncProfilesWithLoadedVoices(voiceURLs.filter { report.skippedVoices[$0.key] == nil })
                     // Sync the active profile's calibrated F0 target / default pitch BEFORE applyConfig(),
                     // otherwise the engine would keep the previous voice's values.
                     if !wasLoaded || snap.activeVoice != previousActive {
-                        self.syncActiveProfileSettings()
+                        syncActiveProfileSettings()
                     }
                     // Re-assert the stored live settings (incl. the chosen latency preset) on the loaded engine.
-                    self.applyConfig()
-                    self.reportSkippedVoices(
+                    applyConfig()
+                    reportSkippedVoices(
                         plan.skipped.merging(report.skippedVoices) { a, _ in a },
-                        kinds: plan.skippedKinds.merging(report.skippedKinds) { a, _ in a }
+                        kinds: plan.skippedKinds.merging(report.skippedKinds) { a, _ in a },
                     )
-                    self.statusNote = "Pure Swift MLX Ready (48 kHz)"
-                    self.appendLog("Pure Swift MLX ready: voice=\(snap.activeVoice ?? "—"), sr=48000 Hz")
+                    statusNote = "Pure Swift MLX Ready (48 kHz)"
+                    appendLog("Pure Swift MLX ready: voice=\(snap.activeVoice ?? "—"), sr=48000 Hz")
                 }
             } catch {
                 // When every voice failed, the error carries ALL per-voice reasons.
                 let noVoice = error as? MVCNoLoadableVoiceError
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    self.isLoadingEngine = false
-                    self.isEngineLoaded = false
-                    self.initialSetupError = error.localizedDescription
-                    self.reportSkippedVoices(
+                    isLoadingEngine = false
+                    isEngineLoaded = false
+                    initialSetupError = error.localizedDescription
+                    reportSkippedVoices(
                         plan.skipped.merging(noVoice?.skippedVoices ?? [:]) { a, _ in a },
-                        kinds: plan.skippedKinds.merging(noVoice?.skippedKinds ?? [:]) { a, _ in a }
+                        kinds: plan.skippedKinds.merging(noVoice?.skippedKinds ?? [:]) { a, _ in a },
                     )
-                    self.appendLog("Load failed: \(error.localizedDescription)")
+                    appendLog("Load failed: \(error.localizedDescription)")
                     // The first-run setup screen shows this error (with retry) itself.
-                    if !self.needsInitialSetup {
-                        self.presentError("モデルを読み込めませんでした", error.localizedDescription)
+                    if !needsInitialSetup {
+                        presentError("モデルを読み込めませんでした", error.localizedDescription)
                     }
                 }
             }
@@ -446,12 +447,11 @@ final class StudioViewModel: ObservableObject {
         for kind in order {
             guard let keys = grouped[kind], !keys.isEmpty else { continue }
             let list = "\(keys.count) 件のボイス（\(names(keys))）"
-            let message: String
-            switch kind {
-            case .missingBase?: message = "ベースモデルが見つからないため \(list)をスキップしました。設定 › ベースモデルで必要なベースを取得してください"
-            case .baseMismatch?: message = "ベースモデルが一致しない（SHA-256 / 名称が異なる）ため \(list)をスキップしました。学習時のベースモデルを取得し直してください"
-            case .invalidFile?: message = "ファイルが破損または無効なため \(list)をスキップしました。ボイスファイルを確認してください"
-            case nil: message = "\(list)を読み込めずスキップしました"
+            let message = switch kind {
+                case .missingBase?: "ベースモデルが見つからないため \(list)をスキップしました。設定 › ベースモデルで必要なベースを取得してください"
+                case .baseMismatch?: "ベースモデルが一致しない（SHA-256 / 名称が異なる）ため \(list)をスキップしました。学習時のベースモデルを取得し直してください"
+                case .invalidFile?: "ファイルが破損または無効なため \(list)をスキップしました。ボイスファイルを確認してください"
+                case nil: "\(list)を読み込めずスキップしました"
             }
             toasts.show(message, kind: .info)
         }
@@ -481,8 +481,8 @@ final class StudioViewModel: ObservableObject {
                         icon: .symbol("waveform"),
                         targetHz: targetHz,
                         archBadge: info.archBadge,
-                        fileSizeMB: info.sizeMB
-                    )
+                        fileSizeMB: info.sizeMB,
+                    ),
                 )
                 changed = true
             }
@@ -494,11 +494,11 @@ final class StudioViewModel: ObservableObject {
     /// Blocking (header + SHA-256): call off the main actor.
     nonisolated static func hotLoadBase(for profile: VoiceModelProfile, url: URL, weightsDirectory: URL) throws -> URL? {
         switch AdapterBaseResolver.resolve(
-            voiceURL: url, profileBaseFilename: profile.baseModelFilename, weightsDirectory: weightsDirectory
+            voiceURL: url, profileBaseFilename: profile.baseModelFilename, weightsDirectory: weightsDirectory,
         ) {
-        case .selfContained: return nil
-        case .base(let base): return base
-        case .unresolved(let reason): throw NSError(domain: "MVCStudio", code: 40, userInfo: [NSLocalizedDescriptionKey: reason])
+            case .selfContained: nil
+            case let .base(base): base
+            case let .unresolved(reason): throw NSError(domain: "MVCStudio", code: 40, userInfo: [NSLocalizedDescriptionKey: reason])
         }
     }
 
@@ -528,9 +528,9 @@ final class StudioViewModel: ObservableObject {
                 }
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    self.adoptActiveProfile(profile)
-                    if let successToast { self.toasts.show(successToast, kind: .success) }
-                    self.appendLog(logLine)
+                    adoptActiveProfile(profile)
+                    if let successToast { toasts.show(successToast, kind: .success) }
+                    appendLog(logLine)
                 }
             } catch {
                 await MainActor.run { [weak self] in
@@ -543,7 +543,7 @@ final class StudioViewModel: ObservableObject {
     func activateProfile(_ profile: VoiceModelProfile) {
         activate(
             profile, forceReload: false, failureTitle: "ボイスを切り替えられませんでした", successToast: nil,
-            logLine: "Switched voice -> \(profile.label) (<1 ms zero-copy)"
+            logLine: "Switched voice -> \(profile.label) (<1 ms zero-copy)",
         )
     }
 
@@ -559,7 +559,7 @@ final class StudioViewModel: ObservableObject {
             if isEngineLoaded {
                 activate(
                     profile, forceReload: true, failureTitle: "「\(profile.label)」を読み込めませんでした",
-                    successToast: "「\(profile.label)」を読み込みました", logLine: "Hot-loaded \(profile.label) in Pure Swift MLX"
+                    successToast: "「\(profile.label)」を読み込みました", logLine: "Hot-loaded \(profile.label) in Pure Swift MLX",
                 )
             } else {
                 loadEngineIfAvailable()
@@ -589,7 +589,7 @@ final class StudioViewModel: ObservableObject {
                 inputDeviceID: selectedInputDeviceID,
                 outputDeviceID: selectedOutputDeviceID,
                 monitorDeviceID: selectedMonitorDeviceID,
-                monitorEnabled: monitorEnabled
+                monitorEnabled: monitorEnabled,
             )
             if !audio.isRunning {
                 presentError("マイクを開始できませんでした", audio.lastError ?? "オーディオデバイスの設定を確認してください。")
@@ -680,7 +680,7 @@ final class StudioViewModel: ObservableObject {
                     wavData: wavData,
                     computeMs: computeMs,
                     rtf: computeMs / durMs,
-                    sampleRate: MVCConstants.outSR
+                    sampleRate: MVCConstants.outSR,
                 )
                 await MainActor.run { [weak self] in
                     self?.isConverting = false
@@ -769,20 +769,20 @@ final class StudioViewModel: ObservableObject {
             let failCount = failed
             await MainActor.run { [weak self] in
                 guard let self else { return }
-                self.isConverting = false
-                self.batchTask = nil
-                self.statusNote = "\(files.count) ファイル"
+                isConverting = false
+                batchTask = nil
+                statusNote = "\(files.count) ファイル"
                 if cancelled {
                     // Deliberate cancel: no toast/alert (progress bar keeps the partial count).
                 } else if failCount > 0 {
-                    self.presentError(
+                    presentError(
                         "一部のファイルを変換できませんでした",
-                        "\(okCount) 件成功 / \(failCount) 件失敗。詳細は「設定 › 診断」のログを確認してください。"
+                        "\(okCount) 件成功 / \(failCount) 件失敗。詳細は「設定 › 診断」のログを確認してください。",
                     )
                 } else {
-                    self.toasts.show("一括変換が完了しました（\(okCount) ファイル · \(format.label)）", kind: .success)
+                    toasts.show("一括変換が完了しました（\(okCount) ファイル · \(format.label)）", kind: .success)
                 }
-                self.appendLog("Batch finished: \(okCount)/\(files.count) -> \(outFolder.path) [\(format.label)]")
+                appendLog("Batch finished: \(okCount)/\(files.count) -> \(outFolder.path) [\(format.label)]")
             }
         }
     }
@@ -826,7 +826,8 @@ final class StudioViewModel: ObservableObject {
         let contentURL = dir.appendingPathComponent(BaseModelCatalog.contentFrontendFilename)
         let rmvpeURL = dir.appendingPathComponent(BaseModelCatalog.pitchFrontendFilename)
         guard FileManager.default.fileExists(atPath: contentURL.path),
-              FileManager.default.fileExists(atPath: rmvpeURL.path) else {
+              FileManager.default.fileExists(atPath: rmvpeURL.path)
+        else {
             presentError("学習を開始できません", "ベースモデル (.safetensors) が未配置です。「設定 › ベースモデル」から取得してください。")
             return
         }
@@ -847,7 +848,7 @@ final class StudioViewModel: ObservableObject {
                 // Validated base selection (header inspection) off the main actor; a corrupt JP file falls back to a valid legacy base.
                 guard let resolvedBase = BaseModelCatalog.firstUsableKnownBase(in: dir) else {
                     throw NSError(domain: "MVCStudio", code: 41, userInfo: [NSLocalizedDescriptionKey:
-                        "有効なベースモデル (.safetensors) が見つかりません。「設定 › ベースモデル」から取得してください。"])
+                            "有効なベースモデル (.safetensors) が見つかりません。「設定 › ベースモデル」から取得してください。"])
                 }
                 let res = try trainer.train(
                     audioFiles: files,
@@ -856,7 +857,7 @@ final class StudioViewModel: ObservableObject {
                     rmvpeURL: rmvpeURL,
                     outputDirectory: dir,
                     voiceName: label,
-                    config: cfg
+                    config: cfg,
                 ) { prog in
                     Task { @MainActor [weak self] in
                         self?.loraProgress = prog
@@ -864,9 +865,9 @@ final class StudioViewModel: ObservableObject {
                 }
                 await MainActor.run { [weak self] in
                     guard let self else { return }
-                    self.isTrainingLoRA = false
-                    self.loraTrainer = nil
-                    self.loraResult = res
+                    isTrainingLoRA = false
+                    loraTrainer = nil
+                    loraResult = res
                     let saveURL = res.mergedURL ?? res.adapterURL
                     if let saveURL {
                         let info = VoiceProfileStore.inspectCheckpointFile(url: saveURL)
@@ -879,16 +880,16 @@ final class StudioViewModel: ObservableObject {
                             defaultPitchSemitones: 0.0,
                             archBadge: "LoRA r\(cfg.rank)",
                             fileSizeMB: info.sizeMB,
-                            baseModelFilename: resolvedBase.lastPathComponent
+                            baseModelFilename: resolvedBase.lastPathComponent,
                         )
-                        self.saveProfile(profile, hotLoadIfReady: true)
+                        saveProfile(profile, hotLoadIfReady: true)
                     }
-                    self.toasts.show(
+                    toasts.show(
                         String(format: "LoRA 学習が完了しました: %@（%d クリップ · loss %.3f → %.3f）。ボイス一覧に登録しました",
                                label, res.clipCount, res.initialLoss, res.finalLoss),
-                        kind: .success
+                        kind: .success,
                     )
-                    self.appendLog("LoRA training finished for '\(label)' in \(String(format: "%.1f", res.elapsedSeconds))s")
+                    appendLog("LoRA training finished for '\(label)' in \(String(format: "%.1f", res.elapsedSeconds))s")
                 }
             } catch is CancellationError {
                 await MainActor.run { [weak self] in
@@ -934,10 +935,10 @@ final class StudioViewModel: ObservableObject {
 
     func isLiveControlDefault(_ control: LiveControl) -> Bool {
         switch control {
-        case .latency: return latencyModeMs == LiveDefaults.latencyModeMs
-        case .pitch: return LiveDefaults.isDefault(pitchSemitones, defaultPitchSemitones)
-        case .noiseGate: return LiveDefaults.isDefault(noiseGateDb, LiveDefaults.noiseGateDb)
-        case .monitorGain: return LiveDefaults.isDefault(audio.monitorGain, LiveDefaults.monitorGain)
+            case .latency: latencyModeMs == LiveDefaults.latencyModeMs
+            case .pitch: LiveDefaults.isDefault(pitchSemitones, defaultPitchSemitones)
+            case .noiseGate: LiveDefaults.isDefault(noiseGateDb, LiveDefaults.noiseGateDb)
+            case .monitorGain: LiveDefaults.isDefault(audio.monitorGain, LiveDefaults.monitorGain)
         }
     }
 
@@ -957,10 +958,10 @@ final class StudioViewModel: ObservableObject {
 
     private func applyLiveControlDefault(_ control: LiveControl) {
         switch control {
-        case .latency: latencyModeMs = LiveDefaults.latencyModeMs
-        case .pitch: pitchSemitones = defaultPitchSemitones
-        case .noiseGate: noiseGateDb = LiveDefaults.noiseGateDb
-        case .monitorGain: audio.monitorGain = LiveDefaults.monitorGain
+            case .latency: latencyModeMs = LiveDefaults.latencyModeMs
+            case .pitch: pitchSemitones = defaultPitchSemitones
+            case .noiseGate: noiseGateDb = LiveDefaults.noiseGateDb
+            case .monitorGain: audio.monitorGain = LiveDefaults.monitorGain
         }
     }
 

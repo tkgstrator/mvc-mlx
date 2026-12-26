@@ -60,7 +60,7 @@ struct LiveWaveformView: View {
         // Output: filled mirrored envelope, older → fainter.
         var fill = Path()
         fill.move(to: CGPoint(x: 0, y: midY))
-        for i in 0..<n {
+        for i in 0 ..< n {
             fill.addLine(to: CGPoint(x: CGFloat(i) * dx, y: midY - Self.extent(model.output.value(at: i), halfH)))
         }
         for i in stride(from: n - 1, through: 0, by: -1) {
@@ -72,14 +72,14 @@ struct LiveWaveformView: View {
             with: .linearGradient(
                 Gradient(colors: [fg.opacity(0.14), fg.opacity(0.82)]),
                 startPoint: .zero,
-                endPoint: CGPoint(x: size.width, y: 0)
-            )
+                endPoint: CGPoint(x: size.width, y: 0),
+            ),
         )
 
         // Input: faint outline (upper + mirrored lower edge).
         var upper = Path()
         var lower = Path()
-        for i in 0..<n {
+        for i in 0 ..< n {
             let e = Self.extent(model.input.value(at: i), halfH)
             let x = CGFloat(i) * dx
             if i == 0 {

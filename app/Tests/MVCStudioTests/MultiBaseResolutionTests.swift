@@ -1,7 +1,7 @@
 import Foundation
 import MVCInference
-import XCTest
 @testable import MVCStudio
+import XCTest
 
 /// Multi-base migration at the app layer: 3-tier adapter base resolution, trainer base whitelist, required-only downloads,
 /// non-blocking setup for legacy installs, and active-profile target F0 sync before `applyConfig()`.
@@ -27,6 +27,7 @@ final class MultiBaseResolutionTests: XCTestCase {
         static func f32(_ v: [Float], shape: [Int]? = nil) -> RawTensor {
             RawTensor(dtype: "F32", shape: shape ?? [v.count], bytes: v.withUnsafeBufferPointer { Data(buffer: $0) })
         }
+
         static func i32(_ v: [Int32]) -> RawTensor { RawTensor(dtype: "I32", shape: [v.count], bytes: v.withUnsafeBufferPointer { Data(buffer: $0) }) }
         static func u8(_ v: [UInt8], shape: [Int]? = nil) -> RawTensor { RawTensor(dtype: "U8", shape: shape ?? [v.count], bytes: Data(v)) }
         static func zeros(_ shape: [Int]) -> RawTensor { f32([Float](repeating: 0, count: shape.reduce(1, *)), shape: shape) }
@@ -101,7 +102,7 @@ final class MultiBaseResolutionTests: XCTestCase {
         XCTAssertEqual(resolve(adapter, profileBase: legacy), .base(jpURL))
 
         // SHA match wins even if the recorded filename is stale (base renamed on disk).
-        let renamed = try writeAdapter("renamed_lora.safetensors", baseSHA: try SafetensorsHeader.sha256Digest(url: legacyURL), baseName: "old_name.safetensors")
+        let renamed = try writeAdapter("renamed_lora.safetensors", baseSHA: SafetensorsHeader.sha256Digest(url: legacyURL), baseName: "old_name.safetensors")
         XCTAssertEqual(resolve(renamed), .base(legacyURL))
 
         // Named base present but with different bytes -> returned so the loader throws the explicit mismatch error.
@@ -113,7 +114,7 @@ final class MultiBaseResolutionTests: XCTestCase {
     func testTier1MissingRecordedBaseIsUnresolvedNeverSubstituted() throws {
         try writeBase(legacy, seed: 1) // only legacy installed
         let adapter = try writeAdapter("jp_lora.safetensors", baseSHA: [UInt8](repeating: 3, count: 32), baseName: jp)
-        guard case .unresolved(let reason) = resolve(adapter) else { return XCTFail("must not bind to the legacy base") }
+        guard case let .unresolved(reason) = resolve(adapter) else { return XCTFail("must not bind to the legacy base") }
         XCTAssertTrue(reason.contains(jp))
     }
 
@@ -134,7 +135,7 @@ final class MultiBaseResolutionTests: XCTestCase {
 
         // Without the legacy base the adapter is unresolved even though a JP base is installed.
         try FileManager.default.removeItem(at: legacyURL)
-        guard case .unresolved(let reason) = resolve(adapter) else { return XCTFail("must not fall back to JP base") }
+        guard case let .unresolved(reason) = resolve(adapter) else { return XCTFail("must not fall back to JP base") }
         XCTAssertTrue(reason.contains(legacy))
     }
 
@@ -147,8 +148,8 @@ final class MultiBaseResolutionTests: XCTestCase {
         let legacyURL = try writeBase(legacy, seed: 1)
         let jpURL = try writeBase(jp, seed: 9)
         try writeFrontends()
-        try writeAdapter("mvc_v6_scan_only_lora_r16.safetensors")                         // profile-less legacy
-        try writeAdapter("mvc_v6_new_lora_r16.safetensors", baseSHA: try SafetensorsHeader.sha256Digest(url: jpURL), baseName: jp)
+        try writeAdapter("mvc_v6_scan_only_lora_r16.safetensors") // profile-less legacy
+        try writeAdapter("mvc_v6_new_lora_r16.safetensors", baseSHA: SafetensorsHeader.sha256Digest(url: jpURL), baseName: jp)
         let profileAdapter = try writeAdapter("elsewhere.safetensors")
         let profile = VoiceModelProfile(serverKey: "elsewhere_voice", label: "E", checkpointPath: profileAdapter.path, baseModelFilename: jp)
 
@@ -354,7 +355,7 @@ final class MultiBaseResolutionTests: XCTestCase {
         XCTAssertEqual(resolve(ok), .base(dir.appendingPathComponent(legacy)))
         // Renamed bases are accepted only when the SHA-256 verifies.
         let renamedBase = try writeBase("renamed_base.safetensors", seed: 7)
-        let withSHA = try writeAdapter("renamed_sha_lora.safetensors", baseSHA: try SafetensorsHeader.sha256Digest(url: renamedBase), baseName: "renamed_base.safetensors")
+        let withSHA = try writeAdapter("renamed_sha_lora.safetensors", baseSHA: SafetensorsHeader.sha256Digest(url: renamedBase), baseName: "renamed_base.safetensors")
         XCTAssertEqual(resolve(withSHA), .base(renamedBase))
         let wrongSHA = try writeAdapter("renamed_wrong_lora.safetensors", baseSHA: [UInt8](repeating: 4, count: 32), baseName: "renamed_base.safetensors")
         guard case .unresolved = resolve(wrongSHA) else { return XCTFail("renamed base with wrong SHA must be refused") }
@@ -365,7 +366,7 @@ final class MultiBaseResolutionTests: XCTestCase {
         try Data(repeating: 7, count: 4096).write(to: dir.appendingPathComponent(jp)) // corrupt JP
         XCTAssertEqual(BaseModelCatalog.firstUsableKnownBase(in: dir), legacyURL)
         let adapter = try writeAdapter("jp_lora.safetensors", baseSHA: [UInt8](repeating: 3, count: 32), baseName: jp)
-        guard case .unresolved(let reason) = resolve(adapter) else { return XCTFail("corrupt JP base must not be bound") }
+        guard case let .unresolved(reason) = resolve(adapter) else { return XCTFail("corrupt JP base must not be bound") }
         XCTAssertTrue(reason.contains(jp))
         XCTAssertEqual(AdapterBaseResolver.resolveDetailed(voiceURL: adapter, profileBaseFilename: nil, weightsDirectory: dir).kind, .invalidFile)
         // An adapter file is not a base either.
@@ -403,7 +404,7 @@ final class MultiBaseResolutionTests: XCTestCase {
     func testVoiceLoadPlanCanBeBuiltOffTheMainActor() async throws {
         try writeBase(legacy, seed: 1)
         try writeAdapter("mvc_v6_bg_lora_r8.safetensors")
-        let d = dir!
+        let d = try XCTUnwrap(dir)
         let plan = await Task.detached { VoiceLoadPlan.build(directory: d, profiles: []) }.value
         XCTAssertNotNil(plan.voiceBaseURLs["bg_lora_r8"])
     }
@@ -413,7 +414,7 @@ final class MultiBaseResolutionTests: XCTestCase {
         let vm = StudioViewModel()
         vm.reportSkippedVoices(
             ["a": "x", "b": "y", "c": "z"],
-            kinds: ["a": .missingBase, "b": .baseMismatch, "c": .invalidFile]
+            kinds: ["a": .missingBase, "b": .baseMismatch, "c": .invalidFile],
         )
         let msgs = vm.toasts.visible.map(\.message) + vm.toasts.pending.map(\.message)
         XCTAssertEqual(msgs.count, 3)

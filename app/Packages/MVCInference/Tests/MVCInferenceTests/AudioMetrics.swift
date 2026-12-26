@@ -7,7 +7,7 @@ enum AudioMetrics {
         let n = min(a.count, b.count)
         guard n > 0 else { return .infinity }
         var s = 0.0
-        for i in 0..<n { s += abs(Double(a[i]) - Double(b[i])) }
+        for i in 0 ..< n { s += abs(Double(a[i]) - Double(b[i])) }
         return s / Double(n)
     }
 
@@ -30,10 +30,10 @@ enum AudioMetrics {
         guard n > 0 else { return nil }
         var buf = [Float](repeating: 0, count: n * nfft)
         var win = [Float](repeating: 0, count: nfft)
-        for j in 0..<nfft { win[j] = Float(0.5 - 0.5 * cos(2.0 * Double.pi * Double(j) / Double(nfft))) }
-        for i in 0..<n {
+        for j in 0 ..< nfft { win[j] = Float(0.5 - 0.5 * cos(2.0 * Double.pi * Double(j) / Double(nfft))) }
+        for i in 0 ..< n {
             let s = lo + i * hop
-            for j in 0..<nfft { buf[i * nfft + j] = x[s + j] * win[j] }
+            for j in 0 ..< nfft { buf[i * nfft + j] = x[s + j] * win[j] }
         }
         let spec = abs(rfft(MLXArray(buf, [n, nfft]), axis: -1))
         return MLX.log10(spec + eps) * Float(20.0)

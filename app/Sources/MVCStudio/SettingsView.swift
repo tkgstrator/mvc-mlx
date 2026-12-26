@@ -19,7 +19,7 @@ struct SettingsView: View {
     init(vm: StudioViewModel, embedded: Bool = false, initialSection: SettingsSection = .audio) {
         self.vm = vm
         self.embedded = embedded
-        self._section = State(initialValue: initialSection)
+        _section = State(initialValue: initialSection)
     }
 
     var body: some View {
@@ -31,14 +31,14 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     switch section {
-                    case .audio:
-                        audioSettings
-                    case .models:
-                        InlineBaseModelsSection(vm: vm, downloader: vm.downloader)
-                    case .diagnostics:
-                        diagnosticsSettings
-                    case .about:
-                        aboutSettings
+                        case .audio:
+                            audioSettings
+                        case .models:
+                            InlineBaseModelsSection(vm: vm, downloader: vm.downloader)
+                        case .diagnostics:
+                            diagnosticsSettings
+                        case .about:
+                            aboutSettings
                     }
                 }
                 .padding(22)
@@ -115,10 +115,10 @@ struct SettingsView: View {
             settingRow("モニター音量", String(format: "%.0f%%", vm.audio.monitorGain * 100)) {
                 Slider(value: Binding(
                     get: { Double(vm.audio.monitorGain) },
-                    set: { vm.audio.monitorGain = Float($0) }
-                ), in: 0...1.5)
-                .frame(width: 230)
-                .disabled(!vm.monitorEnabled)
+                    set: { vm.audio.monitorGain = Float($0) },
+                ), in: 0 ... 1.5)
+                    .frame(width: 230)
+                    .disabled(!vm.monitorEnabled)
             }
 
             settingRow("デバイス一覧") {
@@ -151,7 +151,7 @@ struct SettingsView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+                    .stroke(ShadcnTheme.border(scheme), lineWidth: 1),
             )
 
             HStack {
@@ -169,7 +169,7 @@ struct SettingsView: View {
                     vm.resetBuffers()
                     vm.toasts.show("ストリーミングバッファをリセットしました", kind: .success)
                 }
-                    .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
+                .buttonStyle(ShadcnButtonStyle(variant: .outline, compact: true))
             }
         }
     }
@@ -256,7 +256,7 @@ struct SettingsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+                .stroke(ShadcnTheme.border(scheme), lineWidth: 1),
         )
     }
 
@@ -266,7 +266,7 @@ struct SettingsView: View {
             .padding(.bottom, 12)
     }
 
-    private func settingRow<Control: View>(_ title: String, _ subtitle: String? = nil, @ViewBuilder control: () -> Control) -> some View {
+    private func settingRow(_ title: String, _ subtitle: String? = nil, @ViewBuilder control: () -> some View) -> some View {
         settingRow(titleView: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 12.5, weight: .medium))
@@ -281,7 +281,7 @@ struct SettingsView: View {
         }, control: control)
     }
 
-    private func settingRow<Title: View, Control: View>(@ViewBuilder titleView: () -> Title, @ViewBuilder control: () -> Control) -> some View {
+    private func settingRow(@ViewBuilder titleView: () -> some View, @ViewBuilder control: () -> some View) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 titleView()

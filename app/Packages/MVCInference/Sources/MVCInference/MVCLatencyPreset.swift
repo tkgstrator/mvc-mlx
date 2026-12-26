@@ -28,7 +28,7 @@ public struct MVCLatencyPreset: Sendable, Hashable, Identifiable {
         contentLookaheadMs: Int,
         pitchLookaheadMs: Int = 20,
         genLookaheadFrames: Int,
-        isExperimental: Bool = false
+        isExperimental: Bool = false,
     ) {
         self.latencyMs = latencyMs
         self.chunkFrames = chunkFrames
@@ -50,11 +50,13 @@ public struct MVCLatencyPreset: Sendable, Hashable, Identifiable {
     public var algorithmicLatencyMs: Int {
         chunkMs + frontendDelayMs + genLookaheadFrames * MVCConstants.frameMs
     }
+
     /// Delay (in 10 ms frames) between an input frame entering `step()` and the output audio
     /// carrying it leaving `step()`, excluding the chunk itself. Used for noise-gate compensation.
     public var outputLagFrames: Int {
         frontendDelayMs / MVCConstants.frameMs + genLookaheadFrames
     }
+
     /// The same lag expressed in whole chunks (integral for every shipped preset).
     public var outputLagChunks: Int { outputLagFrames / chunkFrames }
 
@@ -65,7 +67,7 @@ public struct MVCLatencyPreset: Sendable, Hashable, Identifiable {
     public static let ms120 = MVCLatencyPreset(latencyMs: 120, chunkFrames: 2, contentLookaheadMs: 40, genLookaheadFrames: 6)
     public static let ms200 = MVCLatencyPreset(latencyMs: 200, chunkFrames: 4, contentLookaheadMs: 40, genLookaheadFrames: 12)
     public static let ms300 = MVCLatencyPreset(
-        latencyMs: 300, chunkFrames: 6, contentLookaheadMs: 40, genLookaheadFrames: 20, isExperimental: true
+        latencyMs: 300, chunkFrames: 6, contentLookaheadMs: 40, genLookaheadFrames: 20, isExperimental: true,
     )
 
     /// All supported presets, ascending latency.

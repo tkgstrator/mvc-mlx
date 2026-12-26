@@ -36,10 +36,10 @@ private func makeStreamSalt(seed: Int, stream: UInt64) -> UInt64 {
 private func frameNoise(seed: Int, t0: Int, n: Int, ch: Int = 192) -> [Float] {
     let salt = makeStreamSalt(seed: seed, stream: streamZ)
     var out = [Float](repeating: 0, count: n * ch)
-    for fi in 0..<n {
+    for fi in 0 ..< n {
         let base = UInt64(t0 + fi) &* UInt64(ch)
         let row = fi * ch
-        for c in 0..<ch {
+        for c in 0 ..< ch {
             out[row + c] = keyedGaussianSingle(salt: salt, counter: base &+ UInt64(c))
         }
     }
@@ -49,7 +49,7 @@ private func frameNoise(seed: Int, t0: Int, n: Int, ch: Int = 192) -> [Float] {
 private func sampleNoise(seed: Int, s0: Int, n: Int) -> [Float] {
     let salt = makeStreamSalt(seed: seed, stream: streamHar)
     var out = [Float](repeating: 0, count: n)
-    for i in 0..<n {
+    for i in 0 ..< n {
         out[i] = keyedGaussianSingle(salt: salt, counter: UInt64(s0 + i))
     }
     return out
@@ -149,13 +149,13 @@ public final class MVCV6Vits48MLX {
         cropStages: Bool = true,
         zScale: Float = MVCV6Vits48MLX.defaultZScale,
         baseURL: URL? = nil,
-        expectedBaseSHA256: String? = nil
+        expectedBaseSHA256: String? = nil,
     ) throws {
         let w = try Self.loadWeights(url: safetensorsURL, baseURL: baseURL, expectedBaseSHA256: expectedBaseSHA256)
-        self.weights = w
-        self.activeVoice = voiceName
-        self.voicesMap[voiceName] = w
-        self.pastFrames = max(0, Int((pastMs / 10.0).rounded()))
+        weights = w
+        activeVoice = voiceName
+        voicesMap[voiceName] = w
+        pastFrames = max(0, Int((pastMs / 10.0).rounded()))
         self.decLeftFrames = max(0, decLeftFrames)
         self.noiseSeed = noiseSeed
         self.cropStages = cropStages
@@ -167,27 +167,27 @@ public final class MVCV6Vits48MLX {
     static func requiredWeightKeys(mrfModes: [Int]) -> [String] {
         var keys = ["front.emb_w", "front.emb_b", "front.pitch_emb", "front.proj_w", "front.proj_b",
                     "dec.pre_w", "dec.pre_b", "dec.post_w"]
-        for l in 0..<nLayers {
+        for l in 0 ..< nLayers {
             for k in ["qkv_w", "qkv_b", "o_w", "o_b", "rel_k", "rel_v", "ln1_g", "ln1_b", "f1_w", "f1_b", "f2_w", "f2_b", "ln2_g", "ln2_b"] {
                 keys.append("front.l\(l).\(k)")
             }
         }
-        for n in 0..<nFlows {
+        for n in 0 ..< nFlows {
             for k in ["pre_w", "pre_b", "post_w", "post_b"] { keys.append("flow.f\(n).\(k)") }
-            for i in 0..<flowLayers {
+            for i in 0 ..< flowLayers {
                 for k in ["in_w", "in_b", "rs_w", "rs_b"] { keys.append("flow.f\(n).\(k).\(i)") }
             }
         }
-        for si in 0..<ups.count {
+        for si in 0 ..< ups.count {
             for k in ["up_w", "up_b", "nz_w", "nz_b"] { keys.append("dec.s\(si).\(k)") }
             let mode = si < mrfModes.count ? mrfModes[si] : 0
             if mode == 1 {
-                for di in 0..<rbDilations.count {
+                for di in 0 ..< rbDilations.count {
                     for k in ["c1_w", "c1_b", "c2_w", "c2_b"] { keys.append("dec.s\(si).mrf.d\(di).\(k)") }
                 }
             } else {
-                for bi in 0..<rbKernels.count {
-                    for di in 0..<rbDilations.count {
+                for bi in 0 ..< rbKernels.count {
+                    for di in 0 ..< rbDilations.count {
                         for k in ["c1_w", "c1_b", "c2_w", "c2_b"] { keys.append("dec.s\(si).rb\(bi).d\(di).\(k)") }
                     }
                 }
@@ -259,7 +259,7 @@ public final class MVCV6Vits48MLX {
                 if let bad = expected.first(where: { $0 != actual }) {
                     throw MVCAdapterBaseError.provenanceMismatch(
                         adapter: file, expectedBase: provenance.baseModel, expectedSHA256: bad,
-                        actualBase: baseURL.lastPathComponent, actualSHA256: actual
+                        actualBase: baseURL.lastPathComponent, actualSHA256: actual,
                     )
                 }
             }
@@ -274,7 +274,8 @@ public final class MVCV6Vits48MLX {
                 guard let vB = p["lora.\(targetKey).B"] else { throw invalid(file, "lora.\(targetKey).A has no matching .B") }
                 guard let baseW = baseP[targetKey] else { throw invalid(file, "LoRA target '\(targetKey)' does not exist in the base") }
                 guard vA.ndim == 2, vB.ndim == 2, baseW.ndim == 2,
-                      vA.dim(1) == vB.dim(0), vA.dim(0) == baseW.dim(0), vB.dim(1) == baseW.dim(1) else {
+                      vA.dim(1) == vB.dim(0), vA.dim(0) == baseW.dim(0), vB.dim(1) == baseW.dim(1)
+                else {
                     throw invalid(file, "LoRA '\(targetKey)' dimensions \(vA.shape)×\(vB.shape) do not fit base \(baseW.shape)")
                 }
                 let origDT = baseW.dtype
@@ -304,7 +305,7 @@ public final class MVCV6Vits48MLX {
             throw invalid(label, "dec.src_lin must hold at least 2 finite scalars (found \(srcVals.count))")
         }
         let mrfModes = modesArr.asType(.int32).reshaped([-1]).asArray(Int32.self).map { Int($0) }
-        guard mrfModes.count == ups.count, mrfModes.allSatisfy({ (0...2).contains($0) }) else {
+        guard mrfModes.count == ups.count, mrfModes.allSatisfy({ (0 ... 2).contains($0) }) else {
             throw invalid(label, "meta.mrf_modes must be \(ups.count) values in 0...2 (found \(mrfModes))")
         }
         let missing = requiredWeightKeys(mrfModes: mrfModes).filter { p[$0] == nil }
@@ -324,7 +325,7 @@ public final class MVCV6Vits48MLX {
             frontDType: frontDT,
             decDType: decDT,
             sortedKeys: sortedKeys,
-            flatArrays: flatArrays
+            flatArrays: flatArrays,
         )
     }
 
@@ -341,8 +342,8 @@ public final class MVCV6Vits48MLX {
         guard let w = voicesMap[name] else {
             throw NSError(domain: "MVCInference", code: 11, userInfo: [NSLocalizedDescriptionKey: "Unknown voice '\(name)'"])
         }
-        self.weights = w
-        self.activeVoice = name
+        weights = w
+        activeVoice = name
     }
 
     public func reset() {
@@ -361,7 +362,7 @@ public final class MVCV6Vits48MLX {
     public static func rvcF0(f0: [Float], uv: [Float]) -> [Float] {
         let n = min(f0.count, uv.count)
         var out = [Float](repeating: 0, count: n)
-        for i in 0..<n {
+        for i in 0 ..< n {
             let v = f0[i].isFinite ? f0[i] : 0
             out[i] = uv[i] > 0.5 ? min(max(v, 50.0), 1100.0) : 0.0
         }
@@ -388,8 +389,8 @@ public final class MVCV6Vits48MLX {
         let sr = Float(Self.sr48k)
         var cumOffsets = [Float](repeating: 0, count: T)
         if T > 1 {
-            var acc: Double = 0.0
-            for t in 0..<(T - 1) {
+            var acc = 0.0
+            for t in 0 ..< (T - 1) {
                 let lastInc = (f0RVC[t] / sr) * Float(hop)
                 let rem = fmodf(lastInc + 0.5, 1.0) - 0.5
                 acc += Double(rem)
@@ -400,14 +401,14 @@ public final class MVCV6Vits48MLX {
         let twoPi = Float(2.0 * Double.pi)
         let linW = weights.srcW
         let linB = weights.srcB
-        for t in 0..<T {
+        for t in 0 ..< T {
             let f0 = f0RVC[t]
             let step = f0 / sr
             let off = cumOffsets[t]
             let voiced: Float = f0 > 0 ? 1.0 : 0.0
             let amp: Float = voiced * Self.noiseStd + (1.0 - voiced) * (Self.sineAmp / 3.0)
             let base = t * hop
-            for k in 0..<hop {
+            for k in 0 ..< hop {
                 let ph = step * Float(k + 1) + off
                 let sine = sinf(twoPi * ph) * Self.sineAmp
                 let s = sine * voiced + amp * noise[base + k]
@@ -430,12 +431,12 @@ public final class MVCV6Vits48MLX {
         let linW = weights.srcW
         let linB = weights.srcB
         var idx = 0
-        for t in 0..<T {
+        for t in 0 ..< T {
             let f0 = f0RVC[t]
             let inc = Double(f0) / sr
             let voiced: Float = f0 > 0 ? 1.0 : 0.0
             let amp: Float = voiced * Self.noiseStd + (1.0 - voiced) * (Self.sineAmp / 3.0)
-            for _ in 0..<hop {
+            for _ in 0 ..< hop {
                 acc += inc
                 var modPhase = acc.truncatingRemainder(dividingBy: 1.0)
                 if modPhase < 0 { modPhase += 1.0 }
@@ -467,9 +468,9 @@ public final class MVCV6Vits48MLX {
         if differentiable {
             var slices: [MLXArray] = []
             slices.reserveCapacity(k)
-            for i in 0..<k {
+            for i in 0 ..< k {
                 let lo = i * dil
-                slices.append(xp[0..., lo..<(lo + T), 0...])
+                slices.append(xp[0..., lo ..< (lo + T), 0...])
             }
             let cols = concatenated(slices, axis: -1)
             return addMM(b, cols, wm)
@@ -485,8 +486,8 @@ public final class MVCV6Vits48MLX {
         let R = 2 * W + 1
         var kIdx = [Int32](repeating: 0, count: T * T)
         var kOk = [Bool](repeating: false, count: T * T)
-        for i in 0..<T {
-            for j in 0..<T {
+        for i in 0 ..< T {
+            for j in 0 ..< T {
                 let rel = j - i
                 kIdx[i * T + j] = Int32(min(max(rel + W, 0), 2 * W))
                 kOk[i * T + j] = abs(rel) <= W
@@ -494,8 +495,8 @@ public final class MVCV6Vits48MLX {
         }
         var vCol = [Int32](repeating: 0, count: T * R)
         var vOk = [Bool](repeating: false, count: T * R)
-        for i in 0..<T {
-            for r in 0..<R {
+        for i in 0 ..< T {
+            for r in 0 ..< R {
                 let c = i + r - W
                 vCol[i * R + r] = Int32(min(max(c, 0), T - 1))
                 vOk[i * R + r] = (c >= 0 && c < T)
@@ -505,7 +506,7 @@ public final class MVCV6Vits48MLX {
             MLXArray(kIdx, [1, 1, T, T]),
             MLXArray(kOk, [1, 1, T, T]),
             MLXArray(vCol, [1, 1, T, R]),
-            MLXArray(vOk, [1, 1, T, R])
+            MLXArray(vOk, [1, 1, T, R]),
         )
         eval(tables.0, tables.1, tables.2, tables.3)
         relTableCache[T] = tables
@@ -522,12 +523,12 @@ public final class MVCV6Vits48MLX {
         let scale = Float(1.0 / sqrt(Double(kc)))
         let R = 2 * Self.window + 1
 
-        for i in 0..<Self.nLayers {
+        for i in 0 ..< Self.nLayers {
             let lp = "front.l\(i)."
             let qkv = addMM(p[lp + "qkv_b"]!, x, p[lp + "qkv_w"]!)
-            let q = qkv[0..., 0..., 0..<Self.hidden].reshaped([B, T, H, kc]).transposed(0, 2, 1, 3) * scale
-            let k = qkv[0..., 0..., Self.hidden..<(2 * Self.hidden)].reshaped([B, T, H, kc]).transposed(0, 2, 1, 3)
-            let v = qkv[0..., 0..., (2 * Self.hidden)..<(3 * Self.hidden)].reshaped([B, T, H, kc]).transposed(0, 2, 1, 3)
+            let q = qkv[0..., 0..., 0 ..< Self.hidden].reshaped([B, T, H, kc]).transposed(0, 2, 1, 3) * scale
+            let k = qkv[0..., 0..., Self.hidden ..< (2 * Self.hidden)].reshaped([B, T, H, kc]).transposed(0, 2, 1, 3)
+            let v = qkv[0..., 0..., (2 * Self.hidden) ..< (3 * Self.hidden)].reshaped([B, T, H, kc]).transposed(0, 2, 1, 3)
 
             var scores = matmul(q, k.transposed(0, 1, 3, 2)).asType(.float32)
             let rkRaw = matmul(q, p[lp + "rel_k"]!.transposed()).asType(.float32) // [B, H, T, 21]
@@ -546,7 +547,7 @@ public final class MVCV6Vits48MLX {
                 (x + y).asType(.float32),
                 weight: p[lp + "ln1_g"]!.asType(.float32),
                 bias: p[lp + "ln1_b"]!.asType(.float32),
-                eps: 1e-5
+                eps: 1e-5,
             ).asType(dt)
 
             var h = maximum(convI2C(x, p[lp + "f1_w"]!, p[lp + "f1_b"]!, k: Self.encKernel, pad: Self.encKernel / 2, differentiable: differentiable), MLXArray(Float(0.0)))
@@ -555,32 +556,32 @@ public final class MVCV6Vits48MLX {
                 (x + h).asType(.float32),
                 weight: p[lp + "ln2_g"]!.asType(.float32),
                 bias: p[lp + "ln2_b"]!.asType(.float32),
-                eps: 1e-5
+                eps: 1e-5,
             ).asType(dt)
         }
         let stats = addMM(p["front.proj_b"]!, x, p["front.proj_w"]!).asType(.float32)
-        return (stats[0..., 0..., 0..<Self.inter], stats[0..., 0..., Self.inter..<(2 * Self.inter)])
+        return (stats[0..., 0..., 0 ..< Self.inter], stats[0..., 0..., Self.inter ..< (2 * Self.inter)])
     }
 
     private func flowReverse(_ z: MLXArray, p: [String: MLXArray], dt: DType, differentiable: Bool = false) -> MLXArray {
         let half = Self.inter / 2
         let x = z.asType(dt)
-        var halves = [x[0..., 0..., 0..<half], x[0..., 0..., half..<Self.inter]]
+        var halves = [x[0..., 0..., 0 ..< half], x[0..., 0..., half ..< Self.inter]]
 
-        for n in 0..<Self.nFlows {
+        for n in 0 ..< Self.nFlows {
             let fp = "flow.f\(n)."
             let src = (n % 2 == 0) ? 1 : 0
             let dst = 1 - src
             var h = addMM(p[fp + "pre_b"]!, halves[src], p[fp + "pre_w"]!)
             var out: MLXArray?
-            for i in 0..<Self.flowLayers {
+            for i in 0 ..< Self.flowLayers {
                 let xin = convI2C(h, p[fp + "in_w.\(i)"]!, p[fp + "in_b.\(i)"]!, k: Self.flowKernel, pad: Self.flowKernel / 2, differentiable: differentiable)
-                let acts = MLX.tanh(xin[0..., 0..., 0..<Self.hidden]) * sigmoid(xin[0..., 0..., Self.hidden..<(2 * Self.hidden)])
+                let acts = MLX.tanh(xin[0..., 0..., 0 ..< Self.hidden]) * sigmoid(xin[0..., 0..., Self.hidden ..< (2 * Self.hidden)])
                 let rs = addMM(p[fp + "rs_b.\(i)"]!, acts, p[fp + "rs_w.\(i)"]!)
                 let skip: MLXArray
                 if i < Self.flowLayers - 1 {
-                    h = h + rs[0..., 0..., 0..<Self.hidden]
-                    skip = rs[0..., 0..., Self.hidden..<(2 * Self.hidden)]
+                    h = h + rs[0..., 0..., 0 ..< Self.hidden]
+                    skip = rs[0..., 0..., Self.hidden ..< (2 * Self.hidden)]
                 } else {
                     skip = rs
                 }
@@ -600,15 +601,15 @@ public final class MVCV6Vits48MLX {
         let y1 = concatenated([z, a[0..., 0..., 1, 0..., 0...]], axis: 1)
         let y = (y0 + y1).reshaped([B, (T + 1) * u, cout])
         let pad = u / 2
-        return y[0..., pad..<(pad + T * u), 0...] + b
+        return y[0..., pad ..< (pad + T * u), 0...] + b
     }
 
     private func noiseConv(_ harPad: MLXArray, off: Int, len: Int, stride s: Int, _ w: MLXArray, _ b: MLXArray) -> MLXArray {
         if s == 1 {
-            return harPad[0..., off..<(off + len)].expandedDimensions(axis: -1) * w + b
+            return harPad[0..., off ..< (off + len)].expandedDimensions(axis: -1) * w + b
         }
-        let seg = harPad[0..., (off * s)..<((off + len) * s + s)].reshaped([harPad.dim(0), len + 1, s])
-        let win = concatenated([seg[0..., 0..<len, 0...], seg[0..., 1..<(len + 1), 0...]], axis: -1) // [B, L, 2s]
+        let seg = harPad[0..., (off * s) ..< ((off + len) * s + s)].reshaped([harPad.dim(0), len + 1, s])
+        let win = concatenated([seg[0..., 0 ..< len, 0...], seg[0..., 1 ..< (len + 1), 0...]], axis: -1) // [B, L, 2s]
         return addMM(b, win, w)
     }
 
@@ -657,14 +658,14 @@ public final class MVCV6Vits48MLX {
         var rate = 1
         var off = 0
 
-        for si in 0..<Self.ups.count {
+        for si in 0 ..< Self.ups.count {
             let u = Self.ups[si]
             if let (a, b) = crop, let marginOut = Self.cropMarginOut[si] {
                 let m = (marginOut * rate + Self.hop48k - 1) / Self.hop48k
                 let lo = max(off, (a * rate) / Self.hop48k - m)
                 let hi = min(off + x.dim(1), (b * rate + Self.hop48k - 1) / Self.hop48k + m)
                 if lo > off || hi < off + x.dim(1) {
-                    x = x[0..., (lo - off)..<(hi - off), 0...]
+                    x = x[0..., (lo - off) ..< (hi - off), 0...]
                     off = lo
                 }
             }
@@ -683,13 +684,13 @@ public final class MVCV6Vits48MLX {
     }
 
     /// Differentiable FP32 forward pass used by `MVCLoRATrainer` for Apple Silicon MLX LoRA adaptation.
-    internal func forwardWithParams(
+    func forwardWithParams(
         phArr: MLXArray,
         pitchArr: MLXArray,
         znArr: MLXArray,
         harArr: MLXArray,
         p: [String: MLXArray],
-        mrfModes: [Int]
+        mrfModes: [Int],
     ) -> MLXArray {
         let (m, logs) = encP(phArr, pitchArr, p: p, dt: .float32, differentiable: true)
         let zp = m + MLX.exp(logs) * znArr * zScale
@@ -698,12 +699,12 @@ public final class MVCV6Vits48MLX {
         return y
     }
 
-    internal func makeHarSourceTorchlike(_ f0RVC: [Float], seedOffset: Int) -> [Float] {
+    func makeHarSourceTorchlike(_ f0RVC: [Float], seedOffset: Int) -> [Float] {
         let hn = sampleNoise(seed: noiseSeed &+ seedOffset, s0: 0, n: f0RVC.count * Self.hop48k)
         return harSourceTorchlike(f0RVC, noise: hn)
     }
 
-    internal func makeLatentNoise(T: Int, seedOffset: Int) -> [Float] {
+    func makeLatentNoise(T: Int, seedOffset: Int) -> [Float] {
         frameNoise(seed: noiseSeed &+ seedOffset, t0: 0, n: T, ch: Self.inter)
     }
 
@@ -736,7 +737,7 @@ public final class MVCV6Vits48MLX {
         crop: (Int, Int)?,
         outLo: Int,
         outHi: Int,
-        tailHi: Int
+        tailHi: Int,
     ) -> ([MLXArray]) -> [MLXArray] {
         let key = StepKey(
             totalFrames: totalFrames,
@@ -749,7 +750,7 @@ public final class MVCV6Vits48MLX {
             mrfModes: weights.mrfModes,
             frontDType: weights.frontDType,
             decDType: weights.decDType,
-            sortedKeys: weights.sortedKeys
+            sortedKeys: weights.sortedKeys,
         )
         if let fn = compiledStepFns[key] { return fn }
         let sortedKeys = weights.sortedKeys
@@ -757,7 +758,7 @@ public final class MVCV6Vits48MLX {
         let decDT = weights.decDType
         let modes = weights.mrfModes
         let hasTail = tailHi > outHi
-        let zScale = self.zScale
+        let zScale = zScale
         let fn = MLX.compile { [self] args in
             let phArr = args[0]
             let pitchArr = args[1]
@@ -767,14 +768,14 @@ public final class MVCV6Vits48MLX {
             for (idx, k) in sortedKeys.enumerated() {
                 pDict[k] = args[4 + idx]
             }
-            let (m, logs) = self.encP(phArr, pitchArr, p: pDict, dt: frontDT)
+            let (m, logs) = encP(phArr, pitchArr, p: pDict, dt: frontDT)
             let zp = m + MLX.exp(logs) * znArr * zScale
-            let z = self.flowReverse(zp, p: pDict, dt: frontDT)
+            let z = flowReverse(zp, p: pDict, dt: frontDT)
             let zDec = skipH > 0 ? z[0..., skipH..., 0...] : z
-            let (y, off) = self.dec(zDec, harArr, p: pDict, dt: decDT, mrfModes: modes, crop: crop)
-            let outSlice = y[0..., (outLo - off)..<(outHi - off)]
+            let (y, off) = dec(zDec, harArr, p: pDict, dt: decDT, mrfModes: modes, crop: crop)
+            let outSlice = y[0..., (outLo - off) ..< (outHi - off)]
             if hasTail {
-                let tailSlice = y[0..., (outHi - off)..<(tailHi - off)]
+                let tailSlice = y[0..., (outHi - off) ..< (tailHi - off)]
                 return [outSlice, tailSlice]
             }
             return [outSlice]
@@ -840,7 +841,7 @@ public final class MVCV6Vits48MLX {
                 crop: crop,
                 outLo: a,
                 outHi: b,
-                tailHi: b + xf
+                tailHi: b + xf,
             )
             var args: [MLXArray] = [phArr, pitchArr, znArr, harArr]
             args.append(contentsOf: weights.flatArrays)
@@ -853,8 +854,8 @@ public final class MVCV6Vits48MLX {
             let z = flowReverse(zp, p: weights.p, dt: weights.frontDType)
             let zDec = skipH > 0 ? z[0..., skipH..., 0...] : z
             let (y, off) = dec(zDec, harArr, p: weights.p, dt: weights.decDType, mrfModes: weights.mrfModes, crop: crop)
-            out = y[0..., (a - off)..<(b - off)]
-            nextTail = xf > 0 ? y[0..., (b - off)..<(b - off + xf)] : nil
+            out = y[0..., (a - off) ..< (b - off)]
+            nextTail = xf > 0 ? y[0..., (b - off) ..< (b - off + xf)] : nil
         }
 
         if doXf, let pt = prevTail {
@@ -863,13 +864,13 @@ public final class MVCV6Vits48MLX {
                 xw = cached
             } else {
                 var xwBuf = [Float](repeating: 0, count: blendLen)
-                for i in 0..<blendLen { xwBuf[i] = (Float(i) + 0.5) / Float(blendLen) }
+                for i in 0 ..< blendLen { xwBuf[i] = (Float(i) + 0.5) / Float(blendLen) }
                 xw = MLXArray(xwBuf, [1, blendLen])
                 eval(xw)
                 xwCache[blendLen] = xw
             }
-            let ptHead = pt.dim(1) == blendLen ? pt : pt[0..., 0..<blendLen]
-            let blended = out[0..., 0..<blendLen] * xw + ptHead * (Float(1.0) - xw)
+            let ptHead = pt.dim(1) == blendLen ? pt : pt[0..., 0 ..< blendLen]
+            let blended = out[0..., 0 ..< blendLen] * xw + ptHead * (Float(1.0) - xw)
             out = blendLen == out.dim(1) ? blended : concatenated([blended, out[0..., blendLen...]], axis: 1)
         }
         if let nt = nextTail {
@@ -882,14 +883,14 @@ public final class MVCV6Vits48MLX {
         let commitTotal = hist + fresh
         let keepFrames = min(pastFrames, commitTotal)
         let dropFrames = commitTotal - keepFrames
-        histPh = Array(phWin[(dropFrames * Self.embDim)..<(commitTotal * Self.embDim)])
-        histF0 = Array(f0Win[dropFrames..<commitTotal])
-        histZn = Array(znWin[(dropFrames * Self.inter)..<(commitTotal * Self.inter)])
+        histPh = Array(phWin[(dropFrames * Self.embDim) ..< (commitTotal * Self.embDim)])
+        histF0 = Array(f0Win[dropFrames ..< commitTotal])
+        histZn = Array(znWin[(dropFrames * Self.inter) ..< (commitTotal * Self.inter)])
         histCount = keepFrames
 
         let nf = fresh * Self.hop48k
         let keepHarSamples = min(pastFrames, decLeftFrames) * Self.hop48k
-        histHar.append(contentsOf: harNew[0..<nf])
+        histHar.append(contentsOf: harNew[0 ..< nf])
         if histHar.count > keepHarSamples {
             histHar.removeFirst(histHar.count - keepHarSamples)
         }

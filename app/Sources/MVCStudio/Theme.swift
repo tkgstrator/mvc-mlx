@@ -60,7 +60,7 @@ struct FlatCard<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: ShadcnTheme.radius, style: .continuous)
-                    .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+                    .stroke(ShadcnTheme.border(scheme), lineWidth: 1),
             )
     }
 }
@@ -72,22 +72,18 @@ struct ShadcnButtonStyle: ButtonStyle {
     var compact: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let bg: Color = {
-            switch variant {
-            case .primary: return ShadcnTheme.primaryBg(scheme)
-            case .secondary: return ShadcnTheme.mutedSurface(scheme)
-            case .outline: return ShadcnTheme.card(scheme)
-            case .destructive: return ShadcnTheme.destructive
-            case .ghost: return Color.clear
-            }
-        }()
-        let fg: Color = {
-            switch variant {
-            case .primary: return ShadcnTheme.primaryFg(scheme)
-            case .secondary, .outline, .ghost: return ShadcnTheme.foreground(scheme)
-            case .destructive: return .white
-            }
-        }()
+        let bg: Color = switch variant {
+            case .primary: ShadcnTheme.primaryBg(scheme)
+            case .secondary: ShadcnTheme.mutedSurface(scheme)
+            case .outline: ShadcnTheme.card(scheme)
+            case .destructive: ShadcnTheme.destructive
+            case .ghost: Color.clear
+        }
+        let fg: Color = switch variant {
+            case .primary: ShadcnTheme.primaryFg(scheme)
+            case .secondary, .outline, .ghost: ShadcnTheme.foreground(scheme)
+            case .destructive: .white
+        }
         let strokeColor: Color = (variant == .outline || variant == .secondary)
             ? ShadcnTheme.border(scheme)
             : Color.clear
@@ -103,7 +99,7 @@ struct ShadcnButtonStyle: ButtonStyle {
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(strokeColor, lineWidth: 1)
+                    .stroke(strokeColor, lineWidth: 1),
             )
     }
 }
@@ -111,7 +107,7 @@ struct ShadcnButtonStyle: ButtonStyle {
 struct StatusBadge: View {
     @Environment(\.colorScheme) private var scheme
     let text: String
-    var dotColor: Color? = nil
+    var dotColor: Color?
 
     var body: some View {
         HStack(spacing: 5) {
@@ -128,7 +124,7 @@ struct StatusBadge: View {
         .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+                .stroke(ShadcnTheme.border(scheme), lineWidth: 1),
         )
     }
 }
@@ -148,7 +144,7 @@ struct VoiceAvatarView: View {
                     .scaledToFill()
             } else {
                 let symbolName: String = {
-                    if case .symbol(let s) = icon { return s }
+                    if case let .symbol(s) = icon { return s }
                     return "waveform"
                 }()
                 Image(systemName: symbolName)
@@ -161,7 +157,7 @@ struct VoiceAvatarView: View {
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(ShadcnTheme.border(scheme), lineWidth: 1)
+                .stroke(ShadcnTheme.border(scheme), lineWidth: 1),
         )
     }
 }

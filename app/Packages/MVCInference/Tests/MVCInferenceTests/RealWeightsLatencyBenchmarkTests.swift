@@ -11,7 +11,7 @@ import XCTest
 /// Weights: `MVC_WEIGHTS_DIR` if set, else `/tmp/mvc-swift-weights`.
 final class RealWeightsLatencyBenchmarkTests: XCTestCase {
     private let weightsDir = URL(
-        fileURLWithPath: ProcessInfo.processInfo.environment["MVC_WEIGHTS_DIR"] ?? "/tmp/mvc-swift-weights"
+        fileURLWithPath: ProcessInfo.processInfo.environment["MVC_WEIGHTS_DIR"] ?? "/tmp/mvc-swift-weights",
     )
 
     private func url(_ name: String) -> URL { weightsDir.appendingPathComponent(name + ".safetensors") }
@@ -37,7 +37,8 @@ final class RealWeightsLatencyBenchmarkTests: XCTestCase {
         guard let voiceURL = voice,
               FileManager.default.fileExists(atPath: url("content_student_v3").path),
               FileManager.default.fileExists(atPath: url("rmvpe_student").path),
-              FileManager.default.fileExists(atPath: url("golden_ref").path) else {
+              FileManager.default.fileExists(atPath: url("golden_ref").path)
+        else {
             throw XCTSkip("Real weights not present in \(weightsDir.path)")
         }
         let (pcm, source) = try loadInput()
@@ -46,7 +47,7 @@ final class RealWeightsLatencyBenchmarkTests: XCTestCase {
         let engine = MVCEngine()
         try engine.loadModels(
             contentURL: url("content_student_v3"), rmvpeURL: url("rmvpe_student"),
-            voiceURLs: ["v": voiceURL], defaultVoice: "v", warmup: true
+            voiceURLs: ["v": voiceURL], defaultVoice: "v", warmup: true,
         )
         engine.updateConfig { $0.noiseGateDb = -200 }
         let offline = engine.convertUtterance(pcm, mode: .offline).0
@@ -64,13 +65,13 @@ final class RealWeightsLatencyBenchmarkTests: XCTestCase {
             var lastOut: [Float] = []
             // Steady state = the generator has >= pastFrames (60) committed frames of history.
             let steadyFrom = preset.outputLagChunks + (60 + preset.chunkFrames - 1) / preset.chunkFrames
-            for run in 0...repeats {
+            for run in 0 ... repeats {
                 engine.reset()
                 var times: [Double] = []
                 var out: [Float] = []
                 var pos = 0
                 while pos + n <= pcm.count {
-                    let (o, dt) = engine.step(Array(pcm[pos..<(pos + n)]), padInitial: true, expectedChunkSamples: n)
+                    let (o, dt) = engine.step(Array(pcm[pos ..< (pos + n)]), padInitial: true, expectedChunkSamples: n)
                     XCTAssertEqual(o.count, preset.chunkSamplesOut)
                     times.append(dt)
                     out += o
@@ -92,13 +93,13 @@ final class RealWeightsLatencyBenchmarkTests: XCTestCase {
             let aligned = Array(lastOut[shift...])
             let lo = 100 * 480, hi = min(aligned.count, offline.count) - 20 * 480
             let dist = AudioMetrics.multiResLogSTFTDistance(aligned, offline, lo: lo, hi: hi)
-            let mae = AudioMetrics.mae(Array(aligned[lo..<hi]), Array(offline[lo..<hi]))
+            let mae = AudioMetrics.mae(Array(aligned[lo ..< hi]), Array(offline[lo ..< hi]))
             let w50 = AudioMetrics.percentile(warmAll, 0.5), w95 = AudioMetrics.percentile(warmAll, 0.95)
             print(String(
                 format: "  [T3] %3d ms%@ | %d | %2d | %6.2f / %6.2f | %6.2f / %6.2f (%.2f..%.2f) | %.3f | %7.2f | %.3f dB (mae %.2e)",
                 preset.latencyMs, preset.isExperimental ? "*" : " ", preset.chunkFrames, preset.genLookaheadFrames,
                 AudioMetrics.percentile(coldTimes, 0.5), AudioMetrics.percentile(coldTimes, 0.95), w50, w95,
-                warmP50.min() ?? .nan, warmP50.max() ?? .nan, w50 / Double(preset.chunkMs), firstCompiled, dist, mae
+                warmP50.min() ?? .nan, warmP50.max() ?? .nan, w50 / Double(preset.chunkMs), firstCompiled, dist, mae,
             ))
             XCTAssertTrue(dist.isFinite)
         }

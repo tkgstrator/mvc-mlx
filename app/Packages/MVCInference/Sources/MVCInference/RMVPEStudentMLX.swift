@@ -29,10 +29,10 @@ func mvcGELU(_ x: MLXArray) -> MLXArray {
 
 @inline(__always)
 func mvcDepthwiseCausal(_ xc: MLXArray, _ w: MLXArray, _ b: MLXArray, n: Int, kernel: Int, dilation: Int) -> MLXArray {
-    var y = xc[0..., 0..<n, 0...] * w[0]
-    for k in 1..<kernel {
+    var y = xc[0..., 0 ..< n, 0...] * w[0]
+    for k in 1 ..< kernel {
         let lo = k * dilation
-        y = y + xc[0..., lo..<(lo + n), 0...] * w[k]
+        y = y + xc[0..., lo ..< (lo + n), 0...] * w[k]
     }
     return y + b
 }
@@ -86,24 +86,24 @@ public final class RMVPEStudentMLX {
 
     public init(safetensorsURL: URL) throws {
         let loaded = try MLX.loadArrays(url: safetensorsURL)
-        self.p = loaded
-        self.width = try mvcMetaInts(loaded, "meta.width")[0]
-        self.blocks = try mvcMetaInts(loaded, "meta.blocks")[0]
+        p = loaded
+        width = try mvcMetaInts(loaded, "meta.width")[0]
+        blocks = try mvcMetaInts(loaded, "meta.blocks")[0]
         let kernelVal = try mvcMetaInts(loaded, "meta.kernel")[0]
         let dilationsVal = try mvcMetaInts(loaded, "meta.dilations")
-        self.kernel = kernelVal
-        self.dilations = dilationsVal
-        self.lookaheadsMs = try mvcMetaInts(loaded, "meta.lookaheads_ms")
-        self.pads = dilationsVal.map { (kernelVal - 1) * $0 }
-        self.dtype = loaded["stem.wt"]?.dtype ?? .float16
+        kernel = kernelVal
+        dilations = dilationsVal
+        lookaheadsMs = try mvcMetaInts(loaded, "meta.lookaheads_ms")
+        pads = dilationsVal.map { (kernelVal - 1) * $0 }
+        dtype = loaded["stem.wt"]?.dtype ?? .float16
 
         var cents = [Float](repeating: 0, count: MVCConstants.nPitchBins + 8)
-        for i in 0..<MVCConstants.nPitchBins {
+        for i in 0 ..< MVCConstants.nPitchBins {
             cents[i + 4] = Float(20.0) * Float(i) + MVCConstants.centsBase
         }
-        self.centsPad = MLXArray(cents)
-        self.offsets = MLXArray((-4...4).map { Int32($0) })
-        eval(self.centsPad, self.offsets)
+        centsPad = MLXArray(cents)
+        offsets = MLXArray((-4 ... 4).map { Int32($0) })
+        eval(centsPad, offsets)
     }
 
     public func initState(batch: Int = 1) -> State {
@@ -121,7 +121,7 @@ public final class RMVPEStudentMLX {
         var x = mvcLayerNorm(mvcLinear(mel.asType(dtype), p, "stem"), p, "stem_norm")
         var nextConv: [MLXArray] = []
         nextConv.reserveCapacity(blocks)
-        for i in 0..<blocks {
+        for i in 0 ..< blocks {
             let xc = concatenated([conv[i], x], axis: 1)
             let padLen = pads[i]
             let tailStart = xc.dim(1) - padLen
@@ -135,7 +135,7 @@ public final class RMVPEStudentMLX {
 
     private func head(_ h: MLXArray, index j: Int) -> (MLXArray, MLXArray) {
         let o = mvcLinear(mvcSiLU(mvcLinear(mvcLayerNorm(h, p, "h\(j).norm"), p, "h\(j).fc1")), p, "h\(j).fc2")
-        let sal = o[0..., 0..., 0..<MVCConstants.nPitchBins]
+        let sal = o[0..., 0..., 0 ..< MVCConstants.nPitchBins]
         let uvl = o[0..., 0..., MVCConstants.nPitchBins]
         return (sal, uvl)
     }
@@ -162,9 +162,9 @@ public final class RMVPEStudentMLX {
         let fn = MLX.compile { [self] args in
             let melChunk = args[0]
             let convIn = Array(args[1...])
-            let (h, newConv) = self.backbone(melChunk, conv: convIn)
-            let (sal, uvl) = self.head(h, index: j)
-            let (hz, uv, conf) = self.decode(sal, uvl)
+            let (h, newConv) = backbone(melChunk, conv: convIn)
+            let (sal, uvl) = head(h, index: j)
+            let (hz, uv, conf) = decode(sal, uvl)
             var out: [MLXArray] = [hz, uv, conf]
             out.append(contentsOf: newConv)
             return out
@@ -208,7 +208,7 @@ public final class RMVPEStudentMLX {
         return (
             repeated(lHz, count: pending, axis: 1),
             repeated(lUV, count: pending, axis: 1),
-            repeated(lConf, count: pending, axis: 1)
+            repeated(lConf, count: pending, axis: 1),
         )
     }
 
@@ -218,7 +218,7 @@ public final class RMVPEStudentMLX {
         let d = resolvedMs / MVCConstants.frameMs
         let T = mel.dim(1)
         let (h, _) = backbone(mel, conv: st.conv)
-        let idx = minimum(MLXArray(0..<Int32(T)) + Int32(d), MLXArray(Int32(T - 1)))
+        let idx = minimum(MLXArray(0 ..< Int32(T)) + Int32(d), MLXArray(Int32(T - 1)))
         let hShifted = h[0..., idx, 0...]
         let (sal, uvl) = head(hShifted, index: j)
         return decode(sal, uvl)

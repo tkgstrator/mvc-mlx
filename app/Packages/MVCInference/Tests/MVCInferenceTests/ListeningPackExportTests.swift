@@ -36,10 +36,10 @@ final class ListeningPackExportTests: XCTestCase {
         Condition(name: "p1c_300ms_C120", tag: "p1c_best_step4000", preset: ContentHeadCandidateEvalTests.longHead300),
         // Ablation: keep L = 12 (as v3 200 ms) and lengthen only the content head.
         Condition(name: "p1c_C80_L12", tag: "p1c_best_step4000", preset: MVCLatencyPreset(
-            latencyMs: 240, chunkFrames: 4, contentLookaheadMs: 80, genLookaheadFrames: 12
+            latencyMs: 240, chunkFrames: 4, contentLookaheadMs: 80, genLookaheadFrames: 12,
         )),
         Condition(name: "p1c_C120_L12", tag: "p1c_best_step4000", preset: MVCLatencyPreset(
-            latencyMs: 280, chunkFrames: 4, contentLookaheadMs: 120, genLookaheadFrames: 12
+            latencyMs: 280, chunkFrames: 4, contentLookaheadMs: 120, genLookaheadFrames: 12,
         )),
     ]
 
@@ -47,13 +47,13 @@ final class ListeningPackExportTests: XCTestCase {
         let d = try Data(contentsOf: url)
         func u32(_ o: Int) -> Int { Int(d[o]) | Int(d[o + 1]) << 8 | Int(d[o + 2]) << 16 | Int(d[o + 3]) << 24 }
         func u16(_ o: Int) -> Int { Int(d[o]) | Int(d[o + 1]) << 8 }
-        guard d.count > 12, String(data: d[0..<4], encoding: .ascii) == "RIFF" else {
+        guard d.count > 12, String(data: d[0 ..< 4], encoding: .ascii) == "RIFF" else {
             throw NSError(domain: "wav", code: 1, userInfo: [NSLocalizedDescriptionKey: "not RIFF: \(url.path)"])
         }
         var off = 12
         var fmtOK = false
         while off + 8 <= d.count {
-            let id = String(data: d[off..<(off + 4)], encoding: .ascii) ?? ""
+            let id = String(data: d[off ..< (off + 4)], encoding: .ascii) ?? ""
             let len = u32(off + 4)
             if id == "fmt " {
                 fmtOK = u16(off + 8) == 1 && u16(off + 10) == 1 && u32(off + 12) == 16000 && u16(off + 22) == 16
@@ -61,7 +61,7 @@ final class ListeningPackExportTests: XCTestCase {
                 guard fmtOK else { throw NSError(domain: "wav", code: 2, userInfo: [NSLocalizedDescriptionKey: "need 16 kHz mono s16: \(url.path)"]) }
                 let n = min(len, d.count - off - 8) / 2
                 var out = [Float](repeating: 0, count: n)
-                for i in 0..<n { out[i] = Float(Int16(bitPattern: UInt16(u16(off + 8 + 2 * i)))) / 32768.0 }
+                for i in 0 ..< n { out[i] = Float(Int16(bitPattern: UInt16(u16(off + 8 + 2 * i)))) / 32768.0 }
                 return out
             }
             off += 8 + len + (len & 1)
@@ -99,10 +99,10 @@ final class ListeningPackExportTests: XCTestCase {
         out.reserveCapacity(padded.count * 3)
         var pos = 0
         while pos + n <= padded.count {
-            out += rp.step(Array(padded[pos..<(pos + n)]))
+            out += rp.step(Array(padded[pos ..< (pos + n)]))
             pos += n
         }
-        return Array(out[shift..<(shift + targetLen)])
+        return Array(out[shift ..< (shift + targetLen)])
     }
 
     func testExportListeningPack() throws {
@@ -118,7 +118,7 @@ final class ListeningPackExportTests: XCTestCase {
         let inputs = try FileManager.default.contentsOfDirectory(atPath: inDir.path)
             .filter { $0.hasSuffix(".wav") }.sorted()
         XCTAssertFalse(inputs.isEmpty)
-        let clips = try inputs.map { (name: $0, pcm: try Self.readWav16(inDir.appendingPathComponent($0))) }
+        let clips = try inputs.map { try (name: $0, pcm: Self.readWav16(inDir.appendingPathComponent($0))) }
 
         var manifest = "condition\ttag\tF\tC\tL\talgorithmic_ms\tclip\tmedian_f0_hz\tshift_st\tpitch_mode\tpeak\n"
         let conds = Self.conditions.filter { only?.contains($0.name) ?? true }
@@ -128,7 +128,7 @@ final class ListeningPackExportTests: XCTestCase {
             let f = { (n: String) in dir.appendingPathComponent(n + ".safetensors") }
             try autoreleasepool {
                 let rp = try StreamingPipelineReplica(
-                    contentURL: f("content_student_v3"), rmvpeURL: f("rmvpe_student"), voiceURL: f("mvc_v6_hybrid_zhezhi_48k")
+                    contentURL: f("content_student_v3"), rmvpeURL: f("rmvpe_student"), voiceURL: f("mvc_v6_hybrid_zhezhi_48k"),
                 )
                 let medians = clips.map { rp.voicedMedianHz($0.pcm) }
                 for c in conds where c.tag == tag {

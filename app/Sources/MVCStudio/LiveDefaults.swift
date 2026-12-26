@@ -18,19 +18,20 @@ enum LiveDefaults {
     static func latencyPreset(for ms: Int) -> MVCLatencyPreset {
         MVCLatencyPreset.nearest(to: ms)
     }
+
     static var pitchSemitones: Double { engineConfig.pitchSemitones }
     static var noiseGateDb: Double { engineConfig.noiseGateDb }
     static var targetHz: Double { engineConfig.targetHz }
 
-    static let pitchRange: ClosedRange<Double> = -12...12
+    static let pitchRange: ClosedRange<Double> = -12 ... 12
     static let pitchStep: Double = 0.5
-    static let noiseGateRange: ClosedRange<Double> = -80...(-15)
+    static let noiseGateRange: ClosedRange<Double> = -80 ... -15
 
     // MARK: Output stage (owned by LiveAudioEngine)
 
     static let monitorGain: Float = 0.8
     static let outputGain: Float = 1.0
-    static let monitorGainRange: ClosedRange<Double> = 0...1.5
+    static let monitorGainRange: ClosedRange<Double> = 0 ... 1.5
 
     static func isDefault(_ value: Double, _ reference: Double) -> Bool {
         abs(value - reference) < 1e-6

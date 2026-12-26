@@ -6,8 +6,8 @@ public enum MVCConvertMode: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var label: String {
         switch self {
-        case .offline: return "Offline 48k"
-        case .stream: return "Online Stream"
+            case .offline: "Offline 48k"
+            case .stream: "Online Stream"
         }
     }
 }
@@ -83,9 +83,9 @@ public enum MVCVoiceSkipKind: String, Sendable, Equatable {
 
     public static func classify(_ error: Error) -> MVCVoiceSkipKind {
         switch error as? MVCAdapterBaseError {
-        case .baseRequired, .baseMissing: return .missingBase
-        case .provenanceMismatch, .baseNameMismatch: return .baseMismatch
-        case .malformedProvenance, .none: return .invalidFile
+            case .baseRequired, .baseMissing: .missingBase
+            case .provenanceMismatch, .baseNameMismatch: .baseMismatch
+            case .malformedProvenance, .none: .invalidFile
         }
     }
 }
@@ -109,7 +109,7 @@ func mvcUpsampleLinear16kTo48k(_ x16: [Float]) -> [Float] {
     let nOut = (x16.count * MVCConstants.outSR) / MVCConstants.inSR
     var out = [Float](repeating: 0, count: nOut)
     let ratio = Double(x16.count - 1) / Double(max(1, nOut - 1))
-    for i in 0..<nOut {
+    for i in 0 ..< nOut {
         let pos = Double(i) * ratio
         let lo = Int(pos)
         let hi = min(x16.count - 1, lo + 1)
